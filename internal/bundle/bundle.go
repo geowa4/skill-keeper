@@ -1,0 +1,88 @@
+package bundle
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+)
+
+// Load reads a bundle definition from the given directory by name.
+func Load(bundlesDir, name string) (Bundle, error) {
+	path := filepath.Join(bundlesDir, name+".yaml")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return Bundle{}, fmt.Errorf("loading bundle '%s': %w", name, err)
+	}
+
+	var b Bundle
+	if err := yaml.Unmarshal(data, &b); err != nil {
+		return Bundle{}, fmt.Errorf("parsing bundle '%s': %w", name, err)
+	}
+	return b, nil
+}
+
+// List returns all bundle definitions found in the bundles directory.
+func List(bundlesDir string) ([]Bundle, error) {
+	entries, err := os.ReadDir(bundlesDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("reading bundles directory: %w", err)
+	}
+
+	var bundles []Bundle
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		if !strings.HasSuffix(entry.Name(), ".yaml") {
+			continue
+		}
+		name := strings.TrimSuffix(entry.Name(), ".yaml")
+		b, err := Load(bundlesDir, name)
+		if err != nil {
+			continue
+		}
+		bundles = append(bundles, b)
+	}
+	return bundles, nil
+}
+
+// Save writes a bundle definition to the bundles directory.
+func Save(bundlesDir string, b Bundle) error {
+	if err := os.MkdirAll(bundlesDir, 0o755); err != nil {
+		return fmt.Errorf("creating bundles directory: %w", err)
+	}
+
+	data, err := yaml.Marshal(b)
+	if err != nil {
+		return fmt.Errorf("marshaling bundle: %w", err)
+	}
+
+	path := filepath.Join(bundlesDir, b.Name+".yaml")
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		return fmt.Errorf("writing bundle file: %w", err)
+	}
+	return nil
+}
+
+// ResolveSkillPaths takes the bundle's skill references and resolves them
+// to absolute paths within the plugins directory.
+// Skill references are in the format "repo-name/path/to/skill".
+func ResolveSkillPaths(b Bundle, pluginsDir string) []string {
+	var paths []string
+	for _, ref := range b.Skills {
+		paths = append(paths, filepath.Join(pluginsDir, ref))
+	}
+	return paths
+}
+
+// SkillName extracts the skill directory name from a bundle skill reference.
+// For example, "anthropics-skills/skills/pdf" returns "pdf".
+func SkillName(ref string) string {
+	return filepath.Base(ref)
+}

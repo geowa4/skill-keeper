@@ -1,0 +1,82 @@
+package cmd
+
+import (
+	"encoding/json"
+	"fmt"
+
+	"github.com/geowa4/skill-keeper/internal/bundle"
+	"github.com/geowa4/skill-keeper/internal/config"
+	"github.com/geowa4/skill-keeper/internal/output"
+	"github.com/spf13/cobra"
+)
+
+var bundleListCmd = &cobra.Command{
+	Use:   "list",
+	Short: "List all defined bundles",
+	Long:  "List all bundle definitions from the bundles directory.",
+	RunE:  runBundleList,
+}
+
+func init() {
+	bundleListCmd.Flags().Bool("json", false, "Output as JSON")
+	bundleCmd.AddCommand(bundleListCmd)
+}
+
+func runBundleList(cmd *cobra.Command, args []string) error {
+	bundlesDir := config.BundlesDir()
+	jsonOutput, _ := cmd.Flags().GetBool("json")
+
+	bundles, err := bundle.List(bundlesDir)
+	if err != nil {
+		return err
+	}
+
+	if len(bundles) == 0 {
+		if output.IsInteractive() {
+			fmt.Println("No bundles defined.")
+			fmt.Printf("Run 'skill-keeper bundle create' to create one.\n")
+		}
+		return nil
+	}
+
+	if jsonOutput {
+		data, err := json.MarshalIndent(bundles, "", "  ")
+		if err != nil {
+			return fmt.Errorf("marshaling JSON: %w", err)
+		}
+		fmt.Println(string(data))
+		return nil
+	}
+
+	if output.IsInteractive() {
+		fmt.Println("Bundles:")
+		fmt.Println()
+		for _, b := range bundles {
+			fmt.Println(b.Name)
+			fmt.Printf("  %s\n", b.Description)
+			fmt.Printf("  %d skills: %s\n", len(b.Skills), skillNamesList(b))
+			fmt.Println()
+		}
+	} else {
+		for _, b := range bundles {
+			fmt.Printf("%s\t%d\t%s\n", b.Name, len(b.Skills), b.Description)
+		}
+	}
+
+	return nil
+}
+
+func skillNamesList(b bundle.Bundle) string {
+	names := make([]string, len(b.Skills))
+	for i, ref := range b.Skills {
+		names[i] = bundle.SkillName(ref)
+	}
+	result := ""
+	for i, name := range names {
+		if i > 0 {
+			result += ", "
+		}
+		result += name
+	}
+	return result
+}
