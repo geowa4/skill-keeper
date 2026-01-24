@@ -15,7 +15,11 @@ var listCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List all available skills",
 	Long:  "List all available skills organized by repository and plugin.",
-	RunE:  runList,
+	Example: `  skill-keeper list
+  skill-keeper list --repo anthropics-skills
+  skill-keeper list --plugin document-skills
+  skill-keeper list --json`,
+	RunE: runList,
 }
 
 func init() {

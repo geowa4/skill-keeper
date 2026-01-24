@@ -18,7 +18,9 @@ var bundleCreateCmd = &cobra.Command{
 	Use:   "create",
 	Short: "Create a new skill bundle",
 	Long:  "Interactively create a named bundle by selecting skills from available repositories.",
-	RunE:  runBundleCreate,
+	Example: `  skill-keeper bundle create
+  skill-keeper bundle create --name my-bundle --description "My skills"`,
+	RunE: runBundleCreate,
 }
 
 func init() {

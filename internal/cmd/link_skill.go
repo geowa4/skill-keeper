@@ -15,8 +15,11 @@ var linkSkillCmd = &cobra.Command{
 	Use:   "skill <skill-name>",
 	Short: "Link a specific skill by name",
 	Long:  "Search all repositories for a skill matching the given name and create a symlink.",
-	Args:  cobra.ExactArgs(1),
-	RunE:  runLinkSkill,
+	Example: `  skill-keeper link skill pdf
+  skill-keeper link skill my-skill --repo my-custom-skills
+  skill-keeper link skill pdf --dir ./other-project/.claude/skills`,
+	Args: cobra.ExactArgs(1),
+	RunE: runLinkSkill,
 }
 
 func init() {

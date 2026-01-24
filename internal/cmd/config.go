@@ -13,7 +13,9 @@ import (
 var configCmd = &cobra.Command{
 	Use:   "config",
 	Short: "Show configuration locations and current values",
-	RunE:  runConfig,
+	Example: `  skill-keeper config
+  skill-keeper config --json`,
+	RunE: runConfig,
 }
 
 func init() {

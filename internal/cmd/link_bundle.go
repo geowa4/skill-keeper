@@ -16,8 +16,10 @@ var linkBundleCmd = &cobra.Command{
 	Use:   "bundle <bundle-name>",
 	Short: "Link all skills defined in a bundle",
 	Long:  "Load a bundle definition and create symlinks for all skills in it.",
-	Args:  cobra.ExactArgs(1),
-	RunE:  runLinkBundle,
+	Example: `  skill-keeper link bundle document-tools
+  skill-keeper link bundle data-analysis --dir ./project/.claude/skills`,
+	Args: cobra.ExactArgs(1),
+	RunE: runLinkBundle,
 }
 
 func init() {

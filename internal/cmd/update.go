@@ -15,8 +15,10 @@ var updateCmd = &cobra.Command{
 	Use:   "update [repo-name]",
 	Short: "Update plugin repositories by pulling latest changes",
 	Long:  "Update plugin repositories by pulling latest changes. If no repository is specified, updates all.",
-	Args:  cobra.MaximumNArgs(1),
-	RunE:  runUpdate,
+	Example: `  skill-keeper update
+  skill-keeper update anthropics-skills`,
+	Args: cobra.MaximumNArgs(1),
+	RunE: runUpdate,
 }
 
 func init() {

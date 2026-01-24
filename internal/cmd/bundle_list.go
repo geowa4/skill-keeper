@@ -14,7 +14,9 @@ var bundleListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List all defined bundles",
 	Long:  "List all bundle definitions from the bundles directory.",
-	RunE:  runBundleList,
+	Example: `  skill-keeper bundle list
+  skill-keeper bundle list --json`,
+	RunE: runBundleList,
 }
 
 func init() {

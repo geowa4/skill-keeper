@@ -12,8 +12,10 @@ var bundleShowCmd = &cobra.Command{
 	Use:   "show <bundle-name>",
 	Short: "Show details of a specific bundle",
 	Long:  "Display bundle metadata and list all skills with their full paths.",
-	Args:  cobra.ExactArgs(1),
-	RunE:  runBundleShow,
+	Example: `  skill-keeper bundle show document-tools
+  skill-keeper bundle show data-analysis`,
+	Args: cobra.ExactArgs(1),
+	RunE: runBundleShow,
 }
 
 func init() {

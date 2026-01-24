@@ -14,8 +14,10 @@ var cloneCmd = &cobra.Command{
 	Use:   "clone <repo-url>",
 	Short: "Clone a git repository containing plugins",
 	Long:  "Clone a git repository containing plugins into the plugins directory.",
-	Args:  cobra.ExactArgs(1),
-	RunE:  runClone,
+	Example: `  skill-keeper clone https://github.com/anthropics/skills
+  skill-keeper clone git@github.com:anthropics/skills.git --name my-skills`,
+	Args: cobra.ExactArgs(1),
+	RunE: runClone,
 }
 
 func init() {

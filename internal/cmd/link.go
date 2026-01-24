@@ -17,7 +17,10 @@ var linkCmd = &cobra.Command{
 	Use:   "link",
 	Short: "Link skills to project directory",
 	Long:  "Create symlinks to skills in the link directory. When run interactively without a subcommand, displays a tree selection UI.",
-	RunE:  runLinkInteractive,
+	Example: `  skill-keeper link
+  skill-keeper link --dir ./my-project/.claude/skills
+  skill-keeper link --dry-run`,
+	RunE: runLinkInteractive,
 }
 
 func init() {

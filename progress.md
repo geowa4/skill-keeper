@@ -96,7 +96,7 @@
   - All tests passing (go build ./... and go test ./... clean)
 
 ### Milestone 9: Polish and Testing
-- Status: pending
+- Status: in-progress
 - Commits:
 - Notes:
 

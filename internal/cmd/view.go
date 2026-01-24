@@ -18,8 +18,11 @@ var viewCmd = &cobra.Command{
 	Use:   "view <skill-name>",
 	Short: "View a skill's SKILL.md",
 	Long:  "Display the SKILL.md file for a given skill with Glamour-rendered markdown output.",
-	Args:  cobra.ExactArgs(1),
-	RunE:  runView,
+	Example: `  skill-keeper view pdf
+  skill-keeper view pdf --raw
+  skill-keeper view my-skill --repo my-custom-skills`,
+	Args: cobra.ExactArgs(1),
+	RunE: runView,
 }
 
 func init() {

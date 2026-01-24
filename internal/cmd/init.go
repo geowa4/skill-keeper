@@ -14,7 +14,9 @@ var initCmd = &cobra.Command{
 	Use:   "init",
 	Short: "Initialize configuration and create required directories",
 	Long:  "Creates the configuration directory, bundles directory, default config file, and plugins directory.",
-	RunE:  runInit,
+	Example: `  skill-keeper init
+  skill-keeper init --plugins-dir ~/my-plugins`,
+	RunE: runInit,
 }
 
 func init() {
