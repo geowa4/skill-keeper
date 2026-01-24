@@ -45,9 +45,16 @@
   - All tests passing (go build ./... and go test ./... clean)
 
 ### Milestone 5: Bundle Management
-- Status: pending
-- Commits:
+- Status: completed
+- Commits: 04fcb84
 - Notes:
+  - Created internal/bundle package with Bundle type (YAML struct tags) and CRUD functions (Load, List, Save)
+  - Added ResolveSkillPaths and SkillName utility functions for path resolution
+  - Implemented bundle parent command, bundle list (interactive/pipeline/JSON), and bundle show commands
+  - Implemented link bundle command with pre-link verification of all skill paths
+  - Added gopkg.in/yaml.v3 as direct dependency for bundle YAML parsing
+  - Comprehensive tests for bundle package and link bundle integration
+  - All tests passing (go build ./... and go test ./... clean)
 
 ### Milestone 6: Interactive Tree Selection
 - Status: pending
