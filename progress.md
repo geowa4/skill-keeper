@@ -13,7 +13,7 @@
   - All tests passing
 
 ### Milestone 2: Repository Management
-- Status: pending
+- Status: in-progress
 - Commits:
 - Notes:
 
