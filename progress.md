@@ -96,9 +96,14 @@
   - All tests passing (go build ./... and go test ./... clean)
 
 ### Milestone 9: Polish and Testing
-- Status: in-progress
-- Commits:
+- Status: completed
+- Commits: b9fe72f
 - Notes:
+  - Added completion command supporting bash, zsh, fish, and powershell
+  - Added Example fields to all commands for --help output
+  - Added integration tests: init→list→link workflow, bundle create→link workflow, multi-repo discovery, skill ambiguity resolution, symlink overwrite
+  - Added completion command unit tests (all shells, invalid args, no args)
+  - All tests passing (go build ./... and go test ./... and golangci-lint clean)
 
 ## Lessons Learned
 
@@ -108,3 +113,4 @@
 - Test helper functions in the same package (across different _test.go files) share the same namespace; avoid redeclaring helpers already defined in other test files
 - Huh v0.8.0 Form has no WithTitle method; use Group.Title() instead to set a title on a form group
 - DiscoverSkills relies on ListRepositories which checks for .git directory; test fixtures must include a .git directory for discovery to work
+- Cobra's GenBashCompletion/GenZshCompletion etc. write to the io.Writer passed as argument, not to cmd.OutOrStdout(); use cmd.OutOrStdout() explicitly when generating completions for testability
