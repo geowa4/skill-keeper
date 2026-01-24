@@ -84,7 +84,7 @@
   - All tests passing (go build ./... and go test ./... clean)
 
 ### Milestone 8: Skill Viewing
-- Status: pending
+- Status: in-progress
 - Commits:
 - Notes:
 
