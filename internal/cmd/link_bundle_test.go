@@ -12,10 +12,18 @@ func TestRunLinkBundle(t *testing.T) {
 	// Setup plugins directory with skills
 	pluginsDir := t.TempDir()
 	repoPath := filepath.Join(pluginsDir, "test-skills")
-	os.MkdirAll(filepath.Join(repoPath, "skills", "pdf"), 0755)
-	os.MkdirAll(filepath.Join(repoPath, "skills", "docx"), 0755)
-	os.WriteFile(filepath.Join(repoPath, "skills", "pdf", "SKILL.md"), []byte("# PDF"), 0644)
-	os.WriteFile(filepath.Join(repoPath, "skills", "docx", "SKILL.md"), []byte("# DOCX"), 0644)
+	if err := os.MkdirAll(filepath.Join(repoPath, "skills", "pdf"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repoPath, "skills", "docx"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath, "skills", "pdf", "SKILL.md"), []byte("# PDF"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath, "skills", "docx", "SKILL.md"), []byte("# DOCX"), 0644); err != nil {
+		t.Fatal(err)
+	}
 
 	// Setup bundle
 	bundlesDir := t.TempDir()
@@ -58,7 +66,9 @@ func TestRunLinkBundle(t *testing.T) {
 	for i, skillPath := range paths {
 		skillName := bundle.SkillName(loaded.Skills[i])
 		linkPath := filepath.Join(linkDir, skillName)
-		os.MkdirAll(linkDir, 0755)
+		if err := os.MkdirAll(linkDir, 0755); err != nil {
+			t.Fatal(err)
+		}
 
 		if err := os.Symlink(skillPath, linkPath); err != nil {
 			t.Fatalf("Symlink() error: %v", err)

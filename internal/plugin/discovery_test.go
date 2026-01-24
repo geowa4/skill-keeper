@@ -92,7 +92,9 @@ func TestDiscoverSkills_SkipsReposWithoutMarketplace(t *testing.T) {
 
 	// Create a git repo without marketplace.json
 	repoPath := filepath.Join(pluginsDir, "no-marketplace")
-	os.MkdirAll(filepath.Join(repoPath, ".git"), 0755)
+	if err := os.MkdirAll(filepath.Join(repoPath, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
 
 	repos, err := DiscoverSkills(pluginsDir)
 	if err != nil {
@@ -269,7 +271,9 @@ func TestParseSkillDescription(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
 			if tt.content != "" {
-				os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(tt.content), 0644)
+				if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(tt.content), 0644); err != nil {
+					t.Fatal(err)
+				}
 			}
 
 			got := parseSkillDescription(dir)

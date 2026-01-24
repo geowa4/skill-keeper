@@ -9,7 +9,9 @@ import (
 func TestParseMarketplace(t *testing.T) {
 	tmpDir := t.TempDir()
 	pluginDir := filepath.Join(tmpDir, ".claude-plugin")
-	os.MkdirAll(pluginDir, 0o755)
+	if err := os.MkdirAll(pluginDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
 
 	content := `{
   "name": "test-skills",
@@ -32,7 +34,9 @@ func TestParseMarketplace(t *testing.T) {
     }
   ]
 }`
-	os.WriteFile(filepath.Join(pluginDir, "marketplace.json"), []byte(content), 0o644)
+	if err := os.WriteFile(filepath.Join(pluginDir, "marketplace.json"), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	m, err := ParseMarketplace(tmpDir)
 	if err != nil {
@@ -68,8 +72,12 @@ func TestParseMarketplace_NotFound(t *testing.T) {
 func TestParseMarketplace_InvalidJSON(t *testing.T) {
 	tmpDir := t.TempDir()
 	pluginDir := filepath.Join(tmpDir, ".claude-plugin")
-	os.MkdirAll(pluginDir, 0o755)
-	os.WriteFile(filepath.Join(pluginDir, "marketplace.json"), []byte("not json"), 0o644)
+	if err := os.MkdirAll(pluginDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pluginDir, "marketplace.json"), []byte("not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	_, err := ParseMarketplace(tmpDir)
 	if err == nil {
@@ -85,8 +93,12 @@ func TestHasMarketplace(t *testing.T) {
 	}
 
 	pluginDir := filepath.Join(tmpDir, ".claude-plugin")
-	os.MkdirAll(pluginDir, 0o755)
-	os.WriteFile(filepath.Join(pluginDir, "marketplace.json"), []byte("{}"), 0o644)
+	if err := os.MkdirAll(pluginDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pluginDir, "marketplace.json"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	if !HasMarketplace(tmpDir) {
 		t.Error("HasMarketplace() = false when file exists")

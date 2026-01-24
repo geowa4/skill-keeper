@@ -70,13 +70,19 @@ func TestListRepositories(t *testing.T) {
 
 	// Create a fake git repo
 	repoDir := filepath.Join(tmpDir, "test-repo")
-	os.MkdirAll(filepath.Join(repoDir, ".git"), 0o755)
+	if err := os.MkdirAll(filepath.Join(repoDir, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 
 	// Create a non-repo directory
-	os.MkdirAll(filepath.Join(tmpDir, "not-a-repo"), 0o755)
+	if err := os.MkdirAll(filepath.Join(tmpDir, "not-a-repo"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 
 	// Create a file (should be skipped)
-	os.WriteFile(filepath.Join(tmpDir, "file.txt"), []byte("hi"), 0o644)
+	if err := os.WriteFile(filepath.Join(tmpDir, "file.txt"), []byte("hi"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	repos, err := ListRepositories(tmpDir)
 	if err != nil {
@@ -115,7 +121,9 @@ func TestListRepositories_NonExistentDir(t *testing.T) {
 
 func TestClone_AlreadyExists(t *testing.T) {
 	tmpDir := t.TempDir()
-	os.MkdirAll(filepath.Join(tmpDir, "test-repo"), 0o755)
+	if err := os.MkdirAll(filepath.Join(tmpDir, "test-repo"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 
 	_, err := Clone(tmpDir, "https://example.com/test/repo", "test-repo")
 	if err == nil {
@@ -160,7 +168,9 @@ func TestUpdate_LocalRepo(t *testing.T) {
 	// Create a source repo with an initial commit
 	srcDir := t.TempDir()
 	runGit(t, srcDir, "init")
-	os.WriteFile(filepath.Join(srcDir, "README.md"), []byte("hello"), 0o644)
+	if err := os.WriteFile(filepath.Join(srcDir, "README.md"), []byte("hello"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	runGit(t, srcDir, "add", ".")
 	runGit(t, srcDir, "commit", "-m", "initial")
 

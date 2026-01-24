@@ -13,10 +13,16 @@ func setupLinkTestPlugins(t *testing.T) string {
 	pluginsDir := t.TempDir()
 
 	repoPath := filepath.Join(pluginsDir, "test-skills")
-	os.MkdirAll(filepath.Join(repoPath, ".git"), 0755)
-	os.MkdirAll(filepath.Join(repoPath, ".claude-plugin"), 0755)
-	os.MkdirAll(filepath.Join(repoPath, "skills", "pdf"), 0755)
-	os.MkdirAll(filepath.Join(repoPath, "skills", "docx"), 0755)
+	for _, dir := range []string{
+		filepath.Join(repoPath, ".git"),
+		filepath.Join(repoPath, ".claude-plugin"),
+		filepath.Join(repoPath, "skills", "pdf"),
+		filepath.Join(repoPath, "skills", "docx"),
+	} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	marketplace := `{
 		"name": "test-skills",
@@ -30,9 +36,15 @@ func setupLinkTestPlugins(t *testing.T) string {
 			}
 		]
 	}`
-	os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644)
-	os.WriteFile(filepath.Join(repoPath, "skills", "pdf", "SKILL.md"), []byte("# PDF\n\nPDF tools"), 0644)
-	os.WriteFile(filepath.Join(repoPath, "skills", "docx", "SKILL.md"), []byte("# DOCX\n\nDOCX tools"), 0644)
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath, "skills", "pdf", "SKILL.md"), []byte("# PDF\n\nPDF tools"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath, "skills", "docx", "SKILL.md"), []byte("# DOCX\n\nDOCX tools"), 0644); err != nil {
+		t.Fatal(err)
+	}
 
 	return pluginsDir
 }
@@ -76,16 +88,24 @@ func TestFindSkillMatches_MultipleMatches(t *testing.T) {
 
 	// Add second repo with same skill name
 	repoPath2 := filepath.Join(pluginsDir, "other-skills")
-	os.MkdirAll(filepath.Join(repoPath2, ".git"), 0755)
-	os.MkdirAll(filepath.Join(repoPath2, ".claude-plugin"), 0755)
-	os.MkdirAll(filepath.Join(repoPath2, "skills", "pdf"), 0755)
+	for _, dir := range []string{
+		filepath.Join(repoPath2, ".git"),
+		filepath.Join(repoPath2, ".claude-plugin"),
+		filepath.Join(repoPath2, "skills", "pdf"),
+	} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	marketplace2 := `{
 		"name": "other-skills",
 		"owner": {"name": "Test", "email": "test@example.com"},
 		"plugins": [{"name": "other-plugin", "description": "Other", "source": "./skills", "skills": ["./pdf"]}]
 	}`
-	os.WriteFile(filepath.Join(repoPath2, ".claude-plugin", "marketplace.json"), []byte(marketplace2), 0644)
+	if err := os.WriteFile(filepath.Join(repoPath2, ".claude-plugin", "marketplace.json"), []byte(marketplace2), 0644); err != nil {
+		t.Fatal(err)
+	}
 
 	repos, err := plugin.DiscoverSkills(pluginsDir)
 	if err != nil {
@@ -103,16 +123,24 @@ func TestFindSkillMatches_RepoFilter(t *testing.T) {
 
 	// Add second repo with same skill name
 	repoPath2 := filepath.Join(pluginsDir, "other-skills")
-	os.MkdirAll(filepath.Join(repoPath2, ".git"), 0755)
-	os.MkdirAll(filepath.Join(repoPath2, ".claude-plugin"), 0755)
-	os.MkdirAll(filepath.Join(repoPath2, "skills", "pdf"), 0755)
+	for _, dir := range []string{
+		filepath.Join(repoPath2, ".git"),
+		filepath.Join(repoPath2, ".claude-plugin"),
+		filepath.Join(repoPath2, "skills", "pdf"),
+	} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	marketplace2 := `{
 		"name": "other-skills",
 		"owner": {"name": "Test", "email": "test@example.com"},
 		"plugins": [{"name": "other-plugin", "description": "Other", "source": "./skills", "skills": ["./pdf"]}]
 	}`
-	os.WriteFile(filepath.Join(repoPath2, ".claude-plugin", "marketplace.json"), []byte(marketplace2), 0644)
+	if err := os.WriteFile(filepath.Join(repoPath2, ".claude-plugin", "marketplace.json"), []byte(marketplace2), 0644); err != nil {
+		t.Fatal(err)
+	}
 
 	repos, err := plugin.DiscoverSkills(pluginsDir)
 	if err != nil {
@@ -132,7 +160,9 @@ func TestLinkSingleSkill(t *testing.T) {
 	dir := t.TempDir()
 	linkDir := filepath.Join(dir, "links")
 	targetDir := filepath.Join(dir, "target-skill")
-	os.MkdirAll(targetDir, 0755)
+	if err := os.MkdirAll(targetDir, 0755); err != nil {
+		t.Fatal(err)
+	}
 
 	skill := plugin.Skill{
 		Name:     "pdf",

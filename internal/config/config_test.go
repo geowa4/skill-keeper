@@ -33,9 +33,13 @@ func TestInit_ConfigFile(t *testing.T) {
 	// Create a temp config directory with a config file
 	tmpDir := t.TempDir()
 	configDir := filepath.Join(tmpDir, "skill-keeper")
-	os.MkdirAll(configDir, 0o755)
+	if err := os.MkdirAll(configDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	configContent := "plugins-dir: /custom/plugins\nlink-dir: /custom/links\n"
-	os.WriteFile(filepath.Join(configDir, "config.yaml"), []byte(configContent), 0o644)
+	if err := os.WriteFile(filepath.Join(configDir, "config.yaml"), []byte(configContent), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	t.Setenv("XDG_CONFIG_HOME", tmpDir)
 	t.Setenv("XDG_DATA_HOME", "/tmp/test-data")

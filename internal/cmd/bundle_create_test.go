@@ -14,8 +14,12 @@ func TestBundleCreateSkillRefs(t *testing.T) {
 	// Setup a plugins directory structure
 	pluginsDir := t.TempDir()
 	repoPath := filepath.Join(pluginsDir, "test-skills")
-	os.MkdirAll(filepath.Join(repoPath, "skills", "pdf"), 0755)
-	os.MkdirAll(filepath.Join(repoPath, "skills", "docx"), 0755)
+	if err := os.MkdirAll(filepath.Join(repoPath, "skills", "pdf"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repoPath, "skills", "docx"), 0755); err != nil {
+		t.Fatal(err)
+	}
 
 	// Simulate selected tree nodes with absolute skill paths
 	selected := []*tui.TreeNode{
@@ -104,8 +108,12 @@ func TestBundleCreateMultipleRepos(t *testing.T) {
 	pluginsDir := t.TempDir()
 	repoA := filepath.Join(pluginsDir, "repo-a")
 	repoB := filepath.Join(pluginsDir, "repo-b")
-	os.MkdirAll(filepath.Join(repoA, "skills", "s1"), 0755)
-	os.MkdirAll(filepath.Join(repoB, "tools", "t1"), 0755)
+	if err := os.MkdirAll(filepath.Join(repoA, "skills", "s1"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repoB, "tools", "t1"), 0755); err != nil {
+		t.Fatal(err)
+	}
 
 	selected := []*tui.TreeNode{
 		{
@@ -151,12 +159,22 @@ func TestBundleCreateTreeBuilding(t *testing.T) {
 	// Verify buildTreeFromRepos creates correct hierarchy for bundle creation
 	pluginsDir := t.TempDir()
 	repoPath := filepath.Join(pluginsDir, "test-repo")
-	os.MkdirAll(filepath.Join(repoPath, ".git"), 0755)
-	os.MkdirAll(filepath.Join(repoPath, ".claude-plugin"), 0755)
-	os.MkdirAll(filepath.Join(repoPath, "skills", "pdf"), 0755)
-	os.MkdirAll(filepath.Join(repoPath, "skills", "docx"), 0755)
-	os.WriteFile(filepath.Join(repoPath, "skills", "pdf", "SKILL.md"), []byte("# PDF\nPDF skill"), 0644)
-	os.WriteFile(filepath.Join(repoPath, "skills", "docx", "SKILL.md"), []byte("# DOCX\nDOCX skill"), 0644)
+	for _, dir := range []string{
+		filepath.Join(repoPath, ".git"),
+		filepath.Join(repoPath, ".claude-plugin"),
+		filepath.Join(repoPath, "skills", "pdf"),
+		filepath.Join(repoPath, "skills", "docx"),
+	} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(repoPath, "skills", "pdf", "SKILL.md"), []byte("# PDF\nPDF skill"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath, "skills", "docx", "SKILL.md"), []byte("# DOCX\nDOCX skill"), 0644); err != nil {
+		t.Fatal(err)
+	}
 
 	marketplace := `{
 		"name": "test-repo",
@@ -168,7 +186,9 @@ func TestBundleCreateTreeBuilding(t *testing.T) {
 			"skills": ["./pdf", "./docx"]
 		}]
 	}`
-	os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644)
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644); err != nil {
+		t.Fatal(err)
+	}
 
 	// Discover and build tree
 	repos, err := plugin.DiscoverSkills(pluginsDir)

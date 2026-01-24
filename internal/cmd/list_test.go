@@ -17,10 +17,16 @@ func setupListTestPlugins(t *testing.T) string {
 	pluginsDir := t.TempDir()
 
 	repoPath := filepath.Join(pluginsDir, "test-skills")
-	os.MkdirAll(filepath.Join(repoPath, ".git"), 0755)
-	os.MkdirAll(filepath.Join(repoPath, ".claude-plugin"), 0755)
-	os.MkdirAll(filepath.Join(repoPath, "skills", "pdf"), 0755)
-	os.MkdirAll(filepath.Join(repoPath, "skills", "docx"), 0755)
+	for _, dir := range []string{
+		filepath.Join(repoPath, ".git"),
+		filepath.Join(repoPath, ".claude-plugin"),
+		filepath.Join(repoPath, "skills", "pdf"),
+		filepath.Join(repoPath, "skills", "docx"),
+	} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	marketplace := `{
 		"name": "test-skills",
@@ -34,9 +40,15 @@ func setupListTestPlugins(t *testing.T) string {
 			}
 		]
 	}`
-	os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644)
-	os.WriteFile(filepath.Join(repoPath, "skills", "pdf", "SKILL.md"), []byte("# PDF\n\nPDF manipulation and form filling"), 0644)
-	os.WriteFile(filepath.Join(repoPath, "skills", "docx", "SKILL.md"), []byte("# DOCX\n\nDocument creation and editing"), 0644)
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath, "skills", "pdf", "SKILL.md"), []byte("# PDF\n\nPDF manipulation and form filling"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath, "skills", "docx", "SKILL.md"), []byte("# DOCX\n\nDocument creation and editing"), 0644); err != nil {
+		t.Fatal(err)
+	}
 
 	return pluginsDir
 }
@@ -164,15 +176,23 @@ func TestListRepoFilter(t *testing.T) {
 
 	// Add second repo
 	repoPath2 := filepath.Join(pluginsDir, "other-skills")
-	os.MkdirAll(filepath.Join(repoPath2, ".git"), 0755)
-	os.MkdirAll(filepath.Join(repoPath2, ".claude-plugin"), 0755)
-	os.MkdirAll(filepath.Join(repoPath2, "skills", "other"), 0755)
+	for _, dir := range []string{
+		filepath.Join(repoPath2, ".git"),
+		filepath.Join(repoPath2, ".claude-plugin"),
+		filepath.Join(repoPath2, "skills", "other"),
+	} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
 	marketplace2 := `{
 		"name": "other-skills",
 		"owner": {"name": "Test", "email": "test@example.com"},
 		"plugins": [{"name": "other-plugin", "description": "Other", "source": "./skills", "skills": ["./other"]}]
 	}`
-	os.WriteFile(filepath.Join(repoPath2, ".claude-plugin", "marketplace.json"), []byte(marketplace2), 0644)
+	if err := os.WriteFile(filepath.Join(repoPath2, ".claude-plugin", "marketplace.json"), []byte(marketplace2), 0644); err != nil {
+		t.Fatal(err)
+	}
 
 	repos, err := plugin.DiscoverSkills(pluginsDir)
 	if err != nil {
@@ -203,10 +223,16 @@ func TestListPluginFilter(t *testing.T) {
 	pluginsDir := t.TempDir()
 
 	repoPath := filepath.Join(pluginsDir, "multi-plugin")
-	os.MkdirAll(filepath.Join(repoPath, ".git"), 0755)
-	os.MkdirAll(filepath.Join(repoPath, ".claude-plugin"), 0755)
-	os.MkdirAll(filepath.Join(repoPath, "skills", "a"), 0755)
-	os.MkdirAll(filepath.Join(repoPath, "examples", "b"), 0755)
+	for _, dir := range []string{
+		filepath.Join(repoPath, ".git"),
+		filepath.Join(repoPath, ".claude-plugin"),
+		filepath.Join(repoPath, "skills", "a"),
+		filepath.Join(repoPath, "examples", "b"),
+	} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	marketplace := `{
 		"name": "multi-plugin",
@@ -216,7 +242,9 @@ func TestListPluginFilter(t *testing.T) {
 			{"name": "examples", "description": "Examples", "source": "./examples", "skills": ["./b"]}
 		]
 	}`
-	os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644)
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644); err != nil {
+		t.Fatal(err)
+	}
 
 	repos, err := plugin.DiscoverSkills(pluginsDir)
 	if err != nil {
