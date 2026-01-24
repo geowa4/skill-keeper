@@ -71,9 +71,17 @@
   - All tests passing (go build ./... and go test ./... clean)
 
 ### Milestone 7: Interactive Bundle Creation
-- Status: in-progress
-- Commits:
+- Status: completed
+- Commits: d9c6773
 - Notes:
+  - Added github.com/charmbracelet/huh v0.8.0 for interactive form input
+  - Implemented bundle create command with Huh form for name/description and tree TUI for skill selection
+  - --name and --description flags allow skipping the form prompts
+  - Skill references built as relative paths from plugins directory (e.g., "repo-name/skills/pdf")
+  - Reused existing buildTreeFromRepos and tree TUI from link command
+  - Proper cancellation handling via huh.ErrUserAborted
+  - Tests cover skill reference building, bundle save round-trip, multi-repo refs, and tree building
+  - All tests passing (go build ./... and go test ./... clean)
 
 ### Milestone 8: Skill Viewing
 - Status: pending
@@ -91,3 +99,5 @@
 - Bare git repos without any commits cause "no such ref was fetched" errors when cloning and pulling; test fixtures must have at least one commit in the source repo
 - String truncation at fixed character positions can cut mid-word or leave trailing whitespace; use TrimRight before appending ellipsis for cleaner output
 - Test helper functions in the same package (across different _test.go files) share the same namespace; avoid redeclaring helpers already defined in other test files
+- Huh v0.8.0 Form has no WithTitle method; use Group.Title() instead to set a title on a form group
+- DiscoverSkills relies on ListRepositories which checks for .git directory; test fixtures must include a .git directory for discovery to work
