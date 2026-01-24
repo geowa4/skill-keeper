@@ -71,7 +71,7 @@
   - All tests passing (go build ./... and go test ./... clean)
 
 ### Milestone 7: Interactive Bundle Creation
-- Status: pending
+- Status: in-progress
 - Commits:
 - Notes:
 
