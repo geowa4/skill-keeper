@@ -84,9 +84,16 @@
   - All tests passing (go build ./... and go test ./... clean)
 
 ### Milestone 8: Skill Viewing
-- Status: in-progress
-- Commits:
+- Status: completed
+- Commits: 99a2734
 - Notes:
+  - Added Glamour v0.10.0 for markdown rendering in interactive terminals
+  - Implemented view command with skill name argument and --repo disambiguation
+  - Pager support via $PAGER env var (defaults to less)
+  - --raw flag outputs unrendered markdown; non-interactive mode defaults to raw
+  - Graceful fallback to raw output if glamour or pager fails
+  - Reused findSkillMatches and ambiguousSkillError from link_skill.go
+  - All tests passing (go build ./... and go test ./... clean)
 
 ### Milestone 9: Polish and Testing
 - Status: pending
