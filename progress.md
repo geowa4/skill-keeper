@@ -13,9 +13,14 @@
   - All tests passing
 
 ### Milestone 2: Repository Management
-- Status: in-progress
-- Commits:
+- Status: completed
+- Commits: 2a23dab
 - Notes:
+  - Created internal/plugin package with types, marketplace parser, and repository operations
+  - Implemented clone command with --name flag, pipeline output, and marketplace.json validation
+  - Implemented update command with optional repo-name argument and --all flag
+  - Added tests for URL parsing (HTTPS/SSH), marketplace parsing, and git operations
+  - All tests passing (go build ./... and go test ./... clean)
 
 ### Milestone 3: Skill Discovery and Listing
 - Status: pending
@@ -55,3 +60,4 @@
 ## Lessons Learned
 
 - Viper requires `SetEnvKeyReplacer(strings.NewReplacer("-", "_"))` to map hyphenated config keys (e.g., `plugins-dir`) to underscored environment variables (e.g., `SKILL_KEEPER_PLUGINS_DIR`)
+- Bare git repos without any commits cause "no such ref was fetched" errors when cloning and pulling; test fixtures must have at least one commit in the source repo
