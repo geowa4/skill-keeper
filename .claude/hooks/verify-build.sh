@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
-# Stop hook: verify Go build and tests pass before allowing Claude to stop.
-# Reads JSON from stdin to extract cwd. Exits 0 if ok, 2 if build/tests fail.
+# Stop hook: verify Go build, tests, and lint pass before allowing Claude to stop.
+# Reads JSON from stdin to extract cwd. Exits 0 if ok, 2 if build/tests/lint fail.
 
 set -euo pipefail
 
@@ -33,5 +33,11 @@ if ! go test ./... 2>&1; then
   exit 2
 fi
 
-# Both passed
+# Run golangci-lint
+if ! go tool golangci-lint run ./... 2>&1; then
+  echo "ERROR: golangci-lint failed. Fix lint errors before stopping." >&2
+  exit 2
+fi
+
+# All passed
 exit 0
