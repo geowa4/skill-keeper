@@ -34,9 +34,15 @@
   - All tests passing (go build ./... and go test ./... clean)
 
 ### Milestone 4: Skill Linking (Non-Interactive)
-- Status: in-progress
-- Commits:
+- Status: completed
+- Commits: f092e4b
 - Notes:
+  - Created internal/symlink package with atomic symlink creation (temp-link-then-rename)
+  - Implemented link parent command and link skill subcommand
+  - Skill name search across all repos with disambiguation for multiple matches
+  - --repo flag to disambiguate, --dir flag to override link directory
+  - Tests for symlink creation, skill matching, and linking
+  - All tests passing (go build ./... and go test ./... clean)
 
 ### Milestone 5: Bundle Management
 - Status: pending
@@ -68,3 +74,4 @@
 - Viper requires `SetEnvKeyReplacer(strings.NewReplacer("-", "_"))` to map hyphenated config keys (e.g., `plugins-dir`) to underscored environment variables (e.g., `SKILL_KEEPER_PLUGINS_DIR`)
 - Bare git repos without any commits cause "no such ref was fetched" errors when cloning and pulling; test fixtures must have at least one commit in the source repo
 - String truncation at fixed character positions can cut mid-word or leave trailing whitespace; use TrimRight before appending ellipsis for cleaner output
+- Test helper functions in the same package (across different _test.go files) share the same namespace; avoid redeclaring helpers already defined in other test files
