@@ -34,7 +34,7 @@
   - All tests passing (go build ./... and go test ./... clean)
 
 ### Milestone 4: Skill Linking (Non-Interactive)
-- Status: pending
+- Status: in-progress
 - Commits:
 - Notes:
 
