@@ -57,9 +57,18 @@
   - All tests passing (go build ./... and go test ./... clean)
 
 ### Milestone 6: Interactive Tree Selection
-- Status: in-progress
-- Commits:
+- Status: completed
+- Commits: 92a3049
 - Notes:
+  - Added Bubble Tea v1.3.10 and Lip Gloss v1.1.0 dependencies
+  - Created internal/tui package with keys.go, styles.go, tree.go
+  - TreeNode supports Repository → Plugin → Skill hierarchy with expand/collapse and tri-state selection (Selected, Unselected, Partial)
+  - Full keyboard navigation: j/k/arrows, l/h expand/collapse, space toggle, a select-all, enter confirm, q quit
+  - Parent-child selection propagation: selecting parent selects all children, partial state for mixed selections
+  - Integrated with `skill-keeper link` command: interactive mode launches TUI, non-interactive shows error
+  - Added --dry-run flag to link command for previewing without creating symlinks
+  - Comprehensive unit tests for tree model (navigation, selection, expand/collapse, confirm/quit)
+  - All tests passing (go build ./... and go test ./... clean)
 
 ### Milestone 7: Interactive Bundle Creation
 - Status: pending
