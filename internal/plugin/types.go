@@ -24,10 +24,11 @@ type Plugin struct {
 
 // Skill represents a parsed skill directory.
 type Skill struct {
-	Name       string // Directory name of the skill
-	Path       string // Absolute path to skill directory
-	RepoName   string // Name of containing repository
-	PluginName string // Name of containing plugin
+	Name        string // Directory name of the skill
+	Description string // Description from SKILL.md or plugin definition
+	Path        string // Absolute path to skill directory
+	RepoName    string // Name of containing repository
+	PluginName  string // Name of containing plugin
 }
 
 // Repository represents a cloned plugin repository.

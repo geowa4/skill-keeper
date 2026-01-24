@@ -23,7 +23,7 @@
   - All tests passing (go build ./... and go test ./... clean)
 
 ### Milestone 3: Skill Discovery and Listing
-- Status: pending
+- Status: in-progress
 - Commits:
 - Notes:
 
