@@ -23,9 +23,15 @@
   - All tests passing (go build ./... and go test ./... clean)
 
 ### Milestone 3: Skill Discovery and Listing
-- Status: in-progress
-- Commits:
+- Status: completed
+- Commits: 841e231
 - Notes:
+  - Added DiscoverSkills function to walk plugins directory and find repos with marketplace.json
+  - Added ResolveSkills to populate Skill structs with descriptions from SKILL.md
+  - Added parseSkillDescription (first non-heading, non-empty line, truncated at 80 chars)
+  - Implemented list command with tree (interactive), TSV (pipeline), and JSON output modes
+  - Added --repo and --plugin filter flags
+  - All tests passing (go build ./... and go test ./... clean)
 
 ### Milestone 4: Skill Linking (Non-Interactive)
 - Status: pending
@@ -61,3 +67,4 @@
 
 - Viper requires `SetEnvKeyReplacer(strings.NewReplacer("-", "_"))` to map hyphenated config keys (e.g., `plugins-dir`) to underscored environment variables (e.g., `SKILL_KEEPER_PLUGINS_DIR`)
 - Bare git repos without any commits cause "no such ref was fetched" errors when cloning and pulling; test fixtures must have at least one commit in the source repo
+- String truncation at fixed character positions can cut mid-word or leave trailing whitespace; use TrimRight before appending ellipsis for cleaner output
