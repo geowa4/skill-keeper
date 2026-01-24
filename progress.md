@@ -3,9 +3,14 @@
 ## Milestones
 
 ### Milestone 1: Project Foundation
-- Status: in-progress
-- Commits:
+- Status: completed
+- Commits: f513fb0
 - Notes:
+  - Initialized Go module with Cobra, Viper, go-isatty
+  - Created project structure: cmd/skill-keeper/main.go, internal/cmd/, internal/config/, internal/output/
+  - Implemented root, init, and config commands
+  - Added XDG path resolution and pipeline detection
+  - All tests passing
 
 ### Milestone 2: Repository Management
 - Status: pending
@@ -49,3 +54,4 @@
 
 ## Lessons Learned
 
+- Viper requires `SetEnvKeyReplacer(strings.NewReplacer("-", "_"))` to map hyphenated config keys (e.g., `plugins-dir`) to underscored environment variables (e.g., `SKILL_KEEPER_PLUGINS_DIR`)
