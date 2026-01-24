@@ -57,7 +57,7 @@
   - All tests passing (go build ./... and go test ./... clean)
 
 ### Milestone 6: Interactive Tree Selection
-- Status: pending
+- Status: in-progress
 - Commits:
 - Notes:
 
