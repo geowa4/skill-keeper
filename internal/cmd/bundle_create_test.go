@@ -213,10 +213,20 @@ func TestBundleCreateTreeBuilding(t *testing.T) {
 	if len(roots[0].Children) != 1 {
 		t.Fatalf("expected 1 plugin, got %d", len(roots[0].Children))
 	}
-	if roots[0].Children[0].Name != "doc-skills" {
-		t.Errorf("plugin name = %q, want %q", roots[0].Children[0].Name, "doc-skills")
+	pluginNode := roots[0].Children[0]
+	if pluginNode.Name != "doc-skills" {
+		t.Errorf("plugin name = %q, want %q", pluginNode.Name, "doc-skills")
 	}
-	if len(roots[0].Children[0].Children) != 2 {
-		t.Fatalf("expected 2 skills, got %d", len(roots[0].Children[0].Children))
+	// Plugin should have a "Skills" category node
+	if len(pluginNode.Children) != 1 {
+		t.Fatalf("expected 1 category node, got %d", len(pluginNode.Children))
+	}
+	categoryNode := pluginNode.Children[0]
+	if categoryNode.Name != "Skills" {
+		t.Errorf("category name = %q, want %q", categoryNode.Name, "Skills")
+	}
+	// Skills category should have 2 skills
+	if len(categoryNode.Children) != 2 {
+		t.Fatalf("expected 2 skills, got %d", len(categoryNode.Children))
 	}
 }
