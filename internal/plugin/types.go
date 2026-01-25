@@ -31,6 +31,15 @@ type Skill struct {
 	PluginName  string // Name of containing plugin
 }
 
+// Command represents a parsed command markdown file.
+type Command struct {
+	Name        string // Filename without .md extension
+	Description string // First non-header line from markdown
+	Path        string // Absolute path to the .md file
+	RepoName    string
+	PluginName  string
+}
+
 // Repository represents a cloned plugin repository.
 type Repository struct {
 	Name        string
