@@ -25,13 +25,15 @@ func TestBundleCreateSkillRefs(t *testing.T) {
 	selected := []*tui.TreeNode{
 		{
 			Name:       "pdf",
-			SkillPath:  filepath.Join(repoPath, "skills", "pdf"),
+			NodeType:   tui.NodeTypeSkill,
+			ItemPath:   filepath.Join(repoPath, "skills", "pdf"),
 			RepoName:   "test-skills",
 			PluginName: "doc-skills",
 		},
 		{
 			Name:       "docx",
-			SkillPath:  filepath.Join(repoPath, "skills", "docx"),
+			NodeType:   tui.NodeTypeSkill,
+			ItemPath:   filepath.Join(repoPath, "skills", "docx"),
 			RepoName:   "test-skills",
 			PluginName: "doc-skills",
 		},
@@ -40,7 +42,7 @@ func TestBundleCreateSkillRefs(t *testing.T) {
 	// Build skill references using the same logic as runBundleCreate
 	var skillRefs []string
 	for _, s := range selected {
-		relPath, err := filepath.Rel(pluginsDir, s.SkillPath)
+		relPath, err := filepath.Rel(pluginsDir, s.ItemPath)
 		if err != nil {
 			relPath = filepath.Join(s.RepoName, s.Name)
 		}
@@ -72,6 +74,9 @@ func TestBundleCreateSavesCorrectly(t *testing.T) {
 			"repo-a/skills/skill1",
 			"repo-b/skills/skill2",
 		},
+		Commands: []string{
+			"repo-a/commands/cmd1.md",
+		},
 	}
 
 	if err := bundle.Save(bundlesDir, b); err != nil {
@@ -101,6 +106,12 @@ func TestBundleCreateSavesCorrectly(t *testing.T) {
 	if loaded.Skills[0] != "repo-a/skills/skill1" {
 		t.Errorf("Skills[0] = %q, want %q", loaded.Skills[0], "repo-a/skills/skill1")
 	}
+	if len(loaded.Commands) != 1 {
+		t.Fatalf("Commands count = %d, want 1", len(loaded.Commands))
+	}
+	if loaded.Commands[0] != "repo-a/commands/cmd1.md" {
+		t.Errorf("Commands[0] = %q, want %q", loaded.Commands[0], "repo-a/commands/cmd1.md")
+	}
 }
 
 func TestBundleCreateMultipleRepos(t *testing.T) {
@@ -118,13 +129,15 @@ func TestBundleCreateMultipleRepos(t *testing.T) {
 	selected := []*tui.TreeNode{
 		{
 			Name:       "s1",
-			SkillPath:  filepath.Join(repoA, "skills", "s1"),
+			NodeType:   tui.NodeTypeSkill,
+			ItemPath:   filepath.Join(repoA, "skills", "s1"),
 			RepoName:   "repo-a",
 			PluginName: "plugin-a",
 		},
 		{
 			Name:       "t1",
-			SkillPath:  filepath.Join(repoB, "tools", "t1"),
+			NodeType:   tui.NodeTypeSkill,
+			ItemPath:   filepath.Join(repoB, "tools", "t1"),
 			RepoName:   "repo-b",
 			PluginName: "plugin-b",
 		},
@@ -132,7 +145,7 @@ func TestBundleCreateMultipleRepos(t *testing.T) {
 
 	var skillRefs []string
 	for _, s := range selected {
-		relPath, err := filepath.Rel(pluginsDir, s.SkillPath)
+		relPath, err := filepath.Rel(pluginsDir, s.ItemPath)
 		if err != nil {
 			relPath = filepath.Join(s.RepoName, s.Name)
 		}
@@ -152,6 +165,107 @@ func TestBundleCreateEmptySelection(t *testing.T) {
 	selected := []*tui.TreeNode{}
 	if len(selected) != 0 {
 		t.Error("expected empty selection")
+	}
+}
+
+func TestBundleCreateCommandRefs(t *testing.T) {
+	// Setup a plugins directory structure with commands
+	pluginsDir := t.TempDir()
+	repoPath := filepath.Join(pluginsDir, "test-repo")
+	if err := os.MkdirAll(filepath.Join(repoPath, "commands"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate selected tree nodes with absolute command paths
+	selected := []*tui.TreeNode{
+		{
+			Name:       "review",
+			NodeType:   tui.NodeTypeCommand,
+			ItemPath:   filepath.Join(repoPath, "commands", "review.md"),
+			RepoName:   "test-repo",
+			PluginName: "test-plugin",
+		},
+		{
+			Name:       "analyze",
+			NodeType:   tui.NodeTypeCommand,
+			ItemPath:   filepath.Join(repoPath, "commands", "analyze.md"),
+			RepoName:   "test-repo",
+			PluginName: "test-plugin",
+		},
+	}
+
+	// Build command references using the same logic as runBundleCreate
+	var commandRefs []string
+	for _, c := range selected {
+		relPath, err := filepath.Rel(pluginsDir, c.ItemPath)
+		if err != nil {
+			relPath = filepath.Join(c.RepoName, c.Name+".md")
+		}
+		commandRefs = append(commandRefs, relPath)
+	}
+
+	// Verify references match expected format
+	expected := []string{
+		"test-repo/commands/review.md",
+		"test-repo/commands/analyze.md",
+	}
+	if len(commandRefs) != len(expected) {
+		t.Fatalf("got %d refs, want %d", len(commandRefs), len(expected))
+	}
+	for i, ref := range commandRefs {
+		if ref != expected[i] {
+			t.Errorf("commandRefs[%d] = %q, want %q", i, ref, expected[i])
+		}
+	}
+}
+
+func TestBundleCreateMixedSelection(t *testing.T) {
+	// Test bundle creation with both skills and commands
+	pluginsDir := t.TempDir()
+	repoPath := filepath.Join(pluginsDir, "test-repo")
+	if err := os.MkdirAll(filepath.Join(repoPath, "skills", "pdf"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repoPath, "commands"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	skillNode := &tui.TreeNode{
+		Name:       "pdf",
+		NodeType:   tui.NodeTypeSkill,
+		ItemPath:   filepath.Join(repoPath, "skills", "pdf"),
+		RepoName:   "test-repo",
+		PluginName: "test-plugin",
+	}
+	commandNode := &tui.TreeNode{
+		Name:       "review",
+		NodeType:   tui.NodeTypeCommand,
+		ItemPath:   filepath.Join(repoPath, "commands", "review.md"),
+		RepoName:   "test-repo",
+		PluginName: "test-plugin",
+	}
+
+	// Build skill refs
+	var skillRefs []string
+	relPath, err := filepath.Rel(pluginsDir, skillNode.ItemPath)
+	if err != nil {
+		relPath = filepath.Join(skillNode.RepoName, skillNode.Name)
+	}
+	skillRefs = append(skillRefs, relPath)
+
+	// Build command refs
+	var commandRefs []string
+	relPath, err = filepath.Rel(pluginsDir, commandNode.ItemPath)
+	if err != nil {
+		relPath = filepath.Join(commandNode.RepoName, commandNode.Name+".md")
+	}
+	commandRefs = append(commandRefs, relPath)
+
+	if len(skillRefs) != 1 || skillRefs[0] != "test-repo/skills/pdf" {
+		t.Errorf("skillRefs = %v, want [test-repo/skills/pdf]", skillRefs)
+	}
+	if len(commandRefs) != 1 || commandRefs[0] != "test-repo/commands/review.md" {
+		t.Errorf("commandRefs = %v, want [test-repo/commands/review.md]", commandRefs)
 	}
 }
 
@@ -209,10 +323,20 @@ func TestBundleCreateTreeBuilding(t *testing.T) {
 	if len(roots[0].Children) != 1 {
 		t.Fatalf("expected 1 plugin, got %d", len(roots[0].Children))
 	}
-	if roots[0].Children[0].Name != "doc-skills" {
-		t.Errorf("plugin name = %q, want %q", roots[0].Children[0].Name, "doc-skills")
+	pluginNode := roots[0].Children[0]
+	if pluginNode.Name != "doc-skills" {
+		t.Errorf("plugin name = %q, want %q", pluginNode.Name, "doc-skills")
 	}
-	if len(roots[0].Children[0].Children) != 2 {
-		t.Fatalf("expected 2 skills, got %d", len(roots[0].Children[0].Children))
+	// Plugin should have a "Skills" category node
+	if len(pluginNode.Children) != 1 {
+		t.Fatalf("expected 1 category node, got %d", len(pluginNode.Children))
+	}
+	categoryNode := pluginNode.Children[0]
+	if categoryNode.Name != "Skills" {
+		t.Errorf("category name = %q, want %q", categoryNode.Name, "Skills")
+	}
+	// Skills category should have 2 skills
+	if len(categoryNode.Children) != 2 {
+		t.Fatalf("expected 2 skills, got %d", len(categoryNode.Children))
 	}
 }

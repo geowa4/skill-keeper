@@ -42,7 +42,12 @@ func DefaultPluginsDir() string {
 	return filepath.Join(DataDir(), "plugins")
 }
 
-// DefaultLinkDir returns the default link directory.
+// DefaultLinkDir returns the default link directory for skills.
 func DefaultLinkDir() string {
 	return filepath.Join(".", ".claude", "skills")
+}
+
+// DefaultCommandsLinkDir returns the default link directory for commands.
+func DefaultCommandsLinkDir() string {
+	return filepath.Join(".", ".claude", "commands")
 }

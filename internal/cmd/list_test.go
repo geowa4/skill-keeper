@@ -22,6 +22,7 @@ func setupListTestPlugins(t *testing.T) string {
 		filepath.Join(repoPath, ".claude-plugin"),
 		filepath.Join(repoPath, "skills", "pdf"),
 		filepath.Join(repoPath, "skills", "docx"),
+		filepath.Join(repoPath, "skills", "commands"),
 	} {
 		if err := os.MkdirAll(dir, 0755); err != nil {
 			t.Fatal(err)
@@ -49,6 +50,9 @@ func setupListTestPlugins(t *testing.T) string {
 	if err := os.WriteFile(filepath.Join(repoPath, "skills", "docx", "SKILL.md"), []byte("# DOCX\n\nDocument creation and editing"), 0644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(repoPath, "skills", "commands", "review.md"), []byte("# Review\n\nCode review command"), 0644); err != nil {
+		t.Fatal(err)
+	}
 
 	return pluginsDir
 }
@@ -64,20 +68,31 @@ func TestListPlainOutput(t *testing.T) {
 	var buf bytes.Buffer
 	for _, repo := range repos {
 		for _, p := range repo.Marketplace.Plugins {
+			// List skills
 			skills := resolvePluginSkills(repo, p)
 			for _, s := range skills {
-				parts := []string{repo.Name, p.Name, s.Name, s.Description}
+				parts := []string{repo.Name, p.Name, "skill", s.Name, s.Description}
+				buf.WriteString(strings.Join(parts, "\t") + "\n")
+			}
+
+			// List commands
+			commands := resolvePluginCommands(repo, p)
+			for _, c := range commands {
+				parts := []string{repo.Name, p.Name, "command", c.Name, c.Description}
 				buf.WriteString(strings.Join(parts, "\t") + "\n")
 			}
 		}
 	}
 
 	output := buf.String()
-	if !strings.Contains(output, "test-skills\tdoc-skills\tpdf\tPDF manipulation and form filling") {
+	if !strings.Contains(output, "test-skills\tdoc-skills\tskill\tpdf\tPDF manipulation and form filling") {
 		t.Errorf("expected pdf skill in plain output, got:\n%s", output)
 	}
-	if !strings.Contains(output, "test-skills\tdoc-skills\tdocx\tDocument creation and editing") {
+	if !strings.Contains(output, "test-skills\tdoc-skills\tskill\tdocx\tDocument creation and editing") {
 		t.Errorf("expected docx skill in plain output, got:\n%s", output)
+	}
+	if !strings.Contains(output, "test-skills\tdoc-skills\tcommand\treview\tCode review command") {
+		t.Errorf("expected review command in plain output, got:\n%s", output)
 	}
 }
 
@@ -89,16 +104,38 @@ func TestListJSONOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var items []skillJSON
+	var items []itemJSON
 	for _, repo := range repos {
-		skills := plugin.ResolveSkills(repo)
-		for _, s := range skills {
-			items = append(items, skillJSON{
-				Repository:  s.RepoName,
-				Plugin:      s.PluginName,
-				Skill:       s.Name,
-				Description: s.Description,
-			})
+		for _, p := range repo.Marketplace.Plugins {
+			// Add skills
+			skills := plugin.ResolveSkills(repo)
+			for _, s := range skills {
+				if s.PluginName != p.Name {
+					continue
+				}
+				items = append(items, itemJSON{
+					Repository:  repo.Name,
+					Plugin:      p.Name,
+					Type:        "skill",
+					Name:        s.Name,
+					Description: s.Description,
+				})
+			}
+
+			// Add commands
+			commands := plugin.ResolveCommands(repo)
+			for _, c := range commands {
+				if c.PluginName != p.Name {
+					continue
+				}
+				items = append(items, itemJSON{
+					Repository:  repo.Name,
+					Plugin:      p.Name,
+					Type:        "command",
+					Name:        c.Name,
+					Description: c.Description,
+				})
+			}
 		}
 	}
 
@@ -111,11 +148,23 @@ func TestListJSONOutput(t *testing.T) {
 	if !strings.Contains(output, `"repository": "test-skills"`) {
 		t.Errorf("expected repository in JSON, got:\n%s", output)
 	}
-	if !strings.Contains(output, `"skill": "pdf"`) {
+	if !strings.Contains(output, `"type": "skill"`) {
+		t.Errorf("expected skill type in JSON, got:\n%s", output)
+	}
+	if !strings.Contains(output, `"name": "pdf"`) {
 		t.Errorf("expected pdf skill in JSON, got:\n%s", output)
 	}
 	if !strings.Contains(output, `"description": "PDF manipulation and form filling"`) {
-		t.Errorf("expected description in JSON, got:\n%s", output)
+		t.Errorf("expected skill description in JSON, got:\n%s", output)
+	}
+	if !strings.Contains(output, `"type": "command"`) {
+		t.Errorf("expected command type in JSON, got:\n%s", output)
+	}
+	if !strings.Contains(output, `"name": "review"`) {
+		t.Errorf("expected review command in JSON, got:\n%s", output)
+	}
+	if !strings.Contains(output, `"description": "Code review command"`) {
+		t.Errorf("expected command description in JSON, got:\n%s", output)
 	}
 }
 
@@ -141,16 +190,37 @@ func TestListTreeOutput(t *testing.T) {
 			buf.WriteString(pluginPrefix + p.Name + "\n")
 
 			skills := resolvePluginSkills(repo, p)
-			for si, s := range skills {
-				isLastSkill := si == len(skills)-1
-				skillPrefix := "├── "
-				if isLastSkill {
-					skillPrefix = "└── "
+			commands := resolvePluginCommands(repo, p)
+			totalItems := len(skills) + len(commands)
+			itemIndex := 0
+
+			// Display skills
+			for _, s := range skills {
+				itemIndex++
+				isLastItem := itemIndex == totalItems
+				itemPrefix := "├── "
+				if isLastItem {
+					itemPrefix = "└── "
 				}
 				if s.Description != "" {
-					buf.WriteString(childPrefix + skillPrefix + s.Name + " - " + s.Description + "\n")
+					buf.WriteString(childPrefix + itemPrefix + s.Name + " - " + s.Description + "\n")
 				} else {
-					buf.WriteString(childPrefix + skillPrefix + s.Name + "\n")
+					buf.WriteString(childPrefix + itemPrefix + s.Name + "\n")
+				}
+			}
+
+			// Display commands with [cmd] indicator
+			for _, c := range commands {
+				itemIndex++
+				isLastItem := itemIndex == totalItems
+				itemPrefix := "├── "
+				if isLastItem {
+					itemPrefix = "└── "
+				}
+				if c.Description != "" {
+					buf.WriteString(childPrefix + itemPrefix + "[cmd] " + c.Name + " - " + c.Description + "\n")
+				} else {
+					buf.WriteString(childPrefix + itemPrefix + "[cmd] " + c.Name + "\n")
 				}
 			}
 		}
@@ -166,8 +236,14 @@ func TestListTreeOutput(t *testing.T) {
 	if !strings.Contains(output, "pdf - PDF manipulation and form filling") {
 		t.Errorf("expected pdf skill in tree output, got:\n%s", output)
 	}
-	if !strings.Contains(output, "└── docx - Document creation and editing") {
-		t.Errorf("expected docx as last skill in tree output, got:\n%s", output)
+	if !strings.Contains(output, "docx - Document creation and editing") {
+		t.Errorf("expected docx skill in tree output, got:\n%s", output)
+	}
+	if !strings.Contains(output, "[cmd] review - Code review command") {
+		t.Errorf("expected review command with [cmd] indicator in tree output, got:\n%s", output)
+	}
+	if !strings.Contains(output, "└── [cmd] review") {
+		t.Errorf("expected review command as last item in tree output, got:\n%s", output)
 	}
 }
 

@@ -25,6 +25,11 @@ func TestInit_Defaults(t *testing.T) {
 	if got := viper.GetString("link-dir"); got != expectedLink {
 		t.Errorf("link-dir = %q, want %q", got, expectedLink)
 	}
+
+	expectedCommandsLink := filepath.Join(".", ".claude", "commands")
+	if got := viper.GetString("commands-link-dir"); got != expectedCommandsLink {
+		t.Errorf("commands-link-dir = %q, want %q", got, expectedCommandsLink)
+	}
 }
 
 func TestInit_ConfigFile(t *testing.T) {
@@ -36,7 +41,7 @@ func TestInit_ConfigFile(t *testing.T) {
 	if err := os.MkdirAll(configDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	configContent := "plugins-dir: /custom/plugins\nlink-dir: /custom/links\n"
+	configContent := "plugins-dir: /custom/plugins\nlink-dir: /custom/links\ncommands-link-dir: /custom/commands\n"
 	if err := os.WriteFile(filepath.Join(configDir, "config.yaml"), []byte(configContent), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -51,6 +56,9 @@ func TestInit_ConfigFile(t *testing.T) {
 	}
 	if got := viper.GetString("link-dir"); got != "/custom/links" {
 		t.Errorf("link-dir = %q, want %q", got, "/custom/links")
+	}
+	if got := viper.GetString("commands-link-dir"); got != "/custom/commands" {
+		t.Errorf("commands-link-dir = %q, want %q", got, "/custom/commands")
 	}
 }
 
@@ -80,5 +88,26 @@ func TestLinkDir(t *testing.T) {
 	viper.Set("link-dir", "/test/links")
 	if got := LinkDir(); got != "/test/links" {
 		t.Errorf("LinkDir() = %q, want %q", got, "/test/links")
+	}
+}
+
+func TestCommandsLinkDir(t *testing.T) {
+	viper.Reset()
+	viper.Set("commands-link-dir", "/test/commands")
+	if got := CommandsLinkDir(); got != "/test/commands" {
+		t.Errorf("CommandsLinkDir() = %q, want %q", got, "/test/commands")
+	}
+}
+
+func TestInit_CommandsLinkDirEnvOverride(t *testing.T) {
+	viper.Reset()
+	t.Setenv("XDG_CONFIG_HOME", "/tmp/nonexist")
+	t.Setenv("XDG_DATA_HOME", "/tmp/test-data")
+	t.Setenv("SKILL_KEEPER_COMMANDS_LINK_DIR", "/env/commands")
+
+	Init()
+
+	if got := viper.GetString("commands-link-dir"); got != "/env/commands" {
+		t.Errorf("commands-link-dir = %q, want %q", got, "/env/commands")
 	}
 }

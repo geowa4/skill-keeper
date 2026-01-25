@@ -86,3 +86,21 @@ func ResolveSkillPaths(b Bundle, pluginsDir string) []string {
 func SkillName(ref string) string {
 	return filepath.Base(ref)
 }
+
+// ResolveCommandPaths takes the bundle's command references and resolves them
+// to absolute paths within the plugins directory.
+// Command references are in the format "repo-name/path/to/command.md".
+func ResolveCommandPaths(b Bundle, pluginsDir string) []string {
+	var paths []string
+	for _, ref := range b.Commands {
+		paths = append(paths, filepath.Join(pluginsDir, ref))
+	}
+	return paths
+}
+
+// CommandName extracts the command filename (without .md extension) from a bundle command reference.
+// For example, "anthropics-skills/commands/review.md" returns "review".
+func CommandName(ref string) string {
+	base := filepath.Base(ref)
+	return strings.TrimSuffix(base, ".md")
+}

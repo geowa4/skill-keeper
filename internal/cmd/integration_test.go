@@ -56,6 +56,21 @@ func createTestRepo(t *testing.T, pluginsDir, repoName string, plugins []testPlu
 			}
 			skillEntries = append(skillEntries, `"./`+s.name+`"`)
 		}
+
+		// Create commands directory and command files
+		if len(p.commands) > 0 {
+			commandsDir := filepath.Join(repoPath, p.source, "commands")
+			if err := os.MkdirAll(commandsDir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			for _, c := range p.commands {
+				content := "# " + strings.Title(c.name) + "\n\n" + c.description //nolint:staticcheck
+				if err := os.WriteFile(filepath.Join(commandsDir, c.name+".md"), []byte(content), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+
 		pluginEntries = append(pluginEntries, `{
 			"name": "`+p.name+`",
 			"description": "`+p.description+`",
@@ -81,9 +96,15 @@ type testPlugin struct {
 	description string
 	source      string
 	skills      []testSkill
+	commands    []testCommand
 }
 
 type testSkill struct {
+	name        string
+	description string
+}
+
+type testCommand struct {
 	name        string
 	description string
 }
@@ -138,13 +159,14 @@ func TestIntegration_InitListLinkSkill(t *testing.T) {
 
 	// Step 4: Link a specific skill
 	linkDir := filepath.Join(t.TempDir(), ".claude", "skills")
+	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
 	matches := findSkillMatches(repos, "pdf", "")
 	if len(matches) != 1 {
 		t.Fatalf("expected 1 match for 'pdf', got %d", len(matches))
 	}
 
-	if err := linkSingleSkill(matches[0], linkDir); err != nil {
-		t.Fatalf("linkSingleSkill() error: %v", err)
+	if err := runLinkNonInteractive(pluginsDir, linkDir, commandsDir, []string{"pdf"}, nil, nil, "", "", false); err != nil {
+		t.Fatalf("runLinkNonInteractive() error: %v", err)
 	}
 
 	// Verify symlink was created
@@ -517,5 +539,301 @@ func TestIntegration_LinkOverwritesExisting(t *testing.T) {
 	}
 	if target != skillPath {
 		t.Errorf("target = %q, want %q", target, skillPath)
+	}
+}
+
+func TestIntegration_CommandDiscovery(t *testing.T) {
+	_, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	// Create test repository with both skills and commands
+	createTestRepo(t, pluginsDir, "test-repo", []testPlugin{
+		{
+			name:        "test-plugin",
+			description: "Test plugin with commands",
+			source:      "./skills",
+			skills: []testSkill{
+				{name: "pdf", description: "PDF tools"},
+			},
+			commands: []testCommand{
+				{name: "review", description: "Review command"},
+				{name: "analyze", description: "Analyze command"},
+			},
+		},
+	})
+
+	// Discover skills
+	repos, err := plugin.DiscoverSkills(pluginsDir)
+	if err != nil {
+		t.Fatalf("DiscoverSkills() error: %v", err)
+	}
+	if len(repos) != 1 {
+		t.Fatalf("expected 1 repo, got %d", len(repos))
+	}
+
+	// Resolve commands
+	commands := plugin.ResolveCommands(repos[0])
+	if len(commands) != 2 {
+		t.Fatalf("expected 2 commands, got %d", len(commands))
+	}
+
+	// Verify command metadata
+	commandNames := make(map[string]bool)
+	for _, cmd := range commands {
+		commandNames[cmd.Name] = true
+		if cmd.RepoName != "test-repo" {
+			t.Errorf("command %s repo = %q, want %q", cmd.Name, cmd.RepoName, "test-repo")
+		}
+		if cmd.PluginName != "test-plugin" {
+			t.Errorf("command %s plugin = %q, want %q", cmd.Name, cmd.PluginName, "test-plugin")
+		}
+		if cmd.Description == "" {
+			t.Errorf("command %s has empty description", cmd.Name)
+		}
+	}
+
+	if !commandNames["review"] || !commandNames["analyze"] {
+		t.Errorf("expected commands 'review' and 'analyze', got %v", commandNames)
+	}
+
+	// Verify skills are still discovered
+	skills := plugin.ResolveSkills(repos[0])
+	if len(skills) != 1 {
+		t.Errorf("expected 1 skill, got %d", len(skills))
+	}
+	if len(skills) > 0 && skills[0].Name != "pdf" {
+		t.Errorf("expected skill 'pdf', got %q", skills[0].Name)
+	}
+}
+
+func TestIntegration_LinkCommand(t *testing.T) {
+	_, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	// Create test repository with commands
+	createTestRepo(t, pluginsDir, "test-repo", []testPlugin{
+		{
+			name:        "test-plugin",
+			description: "Test plugin",
+			source:      "./skills",
+			commands: []testCommand{
+				{name: "review", description: "Review command"},
+				{name: "analyze", description: "Analyze command"},
+			},
+		},
+	})
+
+	// Discover repos
+	repos, err := plugin.DiscoverSkills(pluginsDir)
+	if err != nil {
+		t.Fatalf("DiscoverSkills() error: %v", err)
+	}
+
+	// Find and link a command
+	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
+	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	matches := findCommandMatches(repos, "review", "")
+	if len(matches) != 1 {
+		t.Fatalf("expected 1 match for 'review', got %d", len(matches))
+	}
+
+	if err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, nil, []string{"review"}, nil, "", "", false); err != nil {
+		t.Fatalf("runLinkNonInteractive() error: %v", err)
+	}
+
+	// Verify symlink was created with .md extension
+	linkPath := filepath.Join(commandsDir, "review.md")
+	target, err := os.Readlink(linkPath)
+	if err != nil {
+		t.Fatalf("Readlink() error: %v", err)
+	}
+
+	expectedTarget := filepath.Join(pluginsDir, "test-repo", "skills", "commands", "review.md")
+	if target != expectedTarget {
+		t.Errorf("symlink target = %q, want %q", target, expectedTarget)
+	}
+
+	// Verify the command content is accessible through the symlink
+	cmdContent, err := os.ReadFile(linkPath)
+	if err != nil {
+		t.Fatalf("reading command through symlink: %v", err)
+	}
+	if !strings.Contains(string(cmdContent), "Review command") {
+		t.Errorf("command content unexpected: %s", cmdContent)
+	}
+}
+
+func TestIntegration_BundleWithCommands(t *testing.T) {
+	_, _, pluginsDir, bundlesDir := setupIntegrationEnv(t)
+
+	// Ensure bundles directory exists
+	if err := os.MkdirAll(bundlesDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create test repo with both skills and commands
+	createTestRepo(t, pluginsDir, "test-repo", []testPlugin{
+		{
+			name:        "mixed-plugin",
+			description: "Plugin with skills and commands",
+			source:      "./skills",
+			skills: []testSkill{
+				{name: "pdf", description: "PDF tools"},
+				{name: "docx", description: "DOCX tools"},
+			},
+			commands: []testCommand{
+				{name: "review", description: "Review command"},
+				{name: "analyze", description: "Analyze command"},
+			},
+		},
+	})
+
+	// Create a bundle with both skills and commands
+	b := bundle.Bundle{
+		Name:        "mixed-bundle",
+		Description: "Bundle with skills and commands",
+		Skills: []string{
+			"test-repo/skills/pdf",
+			"test-repo/skills/docx",
+		},
+		Commands: []string{
+			"test-repo/skills/commands/review.md",
+			"test-repo/skills/commands/analyze.md",
+		},
+	}
+	if err := bundle.Save(bundlesDir, b); err != nil {
+		t.Fatalf("bundle.Save() error: %v", err)
+	}
+
+	// Load and verify the bundle
+	loaded, err := bundle.Load(bundlesDir, "mixed-bundle")
+	if err != nil {
+		t.Fatalf("bundle.Load() error: %v", err)
+	}
+	if len(loaded.Skills) != 2 {
+		t.Errorf("expected 2 skills, got %d", len(loaded.Skills))
+	}
+	if len(loaded.Commands) != 2 {
+		t.Errorf("expected 2 commands, got %d", len(loaded.Commands))
+	}
+
+	// Resolve skill paths
+	skillPaths := bundle.ResolveSkillPaths(loaded, pluginsDir)
+	if len(skillPaths) != 2 {
+		t.Fatalf("expected 2 skill paths, got %d", len(skillPaths))
+	}
+	for i, path := range skillPaths {
+		if _, err := os.Stat(path); os.IsNotExist(err) {
+			t.Errorf("skill path %d does not exist: %s", i, path)
+		}
+	}
+
+	// Resolve command paths
+	commandPaths := bundle.ResolveCommandPaths(loaded, pluginsDir)
+	if len(commandPaths) != 2 {
+		t.Fatalf("expected 2 command paths, got %d", len(commandPaths))
+	}
+	for i, path := range commandPaths {
+		if _, err := os.Stat(path); os.IsNotExist(err) {
+			t.Errorf("command path %d does not exist: %s", i, path)
+		}
+	}
+
+	// Link skills and commands from the bundle
+	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
+	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+
+	// Link skills
+	for i, path := range skillPaths {
+		skillName := bundle.SkillName(loaded.Skills[i])
+		linkPath := filepath.Join(skillsDir, skillName)
+		if err := symlink.Create(linkPath, path); err != nil {
+			t.Fatalf("symlink.Create() error for skill %s: %v", skillName, err)
+		}
+	}
+
+	// Link commands
+	for i, path := range commandPaths {
+		commandName := bundle.CommandName(loaded.Commands[i])
+		linkPath := filepath.Join(commandsDir, commandName+".md")
+		if err := symlink.Create(linkPath, path); err != nil {
+			t.Fatalf("symlink.Create() error for command %s: %v", commandName, err)
+		}
+	}
+
+	// Verify skill symlinks
+	expectedSkills := []string{"pdf", "docx"}
+	for _, name := range expectedSkills {
+		linkPath := filepath.Join(skillsDir, name)
+		if _, err := os.Readlink(linkPath); err != nil {
+			t.Errorf("skill symlink %s not created: %v", name, err)
+		}
+	}
+
+	// Verify command symlinks
+	expectedCommands := []string{"review", "analyze"}
+	for _, name := range expectedCommands {
+		linkPath := filepath.Join(commandsDir, name+".md")
+		if _, err := os.Readlink(linkPath); err != nil {
+			t.Errorf("command symlink %s not created: %v", name, err)
+		}
+	}
+}
+
+func TestIntegration_CommandAmbiguityAcrossRepos(t *testing.T) {
+	_, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	// Create two repos with the same command name
+	createTestRepo(t, pluginsDir, "repo-one", []testPlugin{
+		{
+			name:   "plugin-1",
+			source: "./skills",
+			commands: []testCommand{
+				{name: "review", description: "Review from repo one"},
+			},
+		},
+	})
+	createTestRepo(t, pluginsDir, "repo-two", []testPlugin{
+		{
+			name:   "plugin-2",
+			source: "./skills",
+			commands: []testCommand{
+				{name: "review", description: "Review from repo two"},
+			},
+		},
+	})
+
+	repos, err := plugin.DiscoverSkills(pluginsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Without filter: ambiguous
+	matches := findCommandMatches(repos, "review", "")
+	if len(matches) != 2 {
+		t.Fatalf("expected 2 matches without filter, got %d", len(matches))
+	}
+
+	// With repo filter: disambiguated
+	matchesFiltered := findCommandMatches(repos, "review", "repo-one")
+	if len(matchesFiltered) != 1 {
+		t.Fatalf("expected 1 match with filter, got %d", len(matchesFiltered))
+	}
+	if matchesFiltered[0].RepoName != "repo-one" {
+		t.Errorf("filtered match repo = %q, want %q", matchesFiltered[0].RepoName, "repo-one")
+	}
+	if !strings.Contains(matchesFiltered[0].Description, "from repo one") {
+		t.Errorf("filtered match description = %q, expected 'from repo one'", matchesFiltered[0].Description)
+	}
+
+	// Verify error message
+	err = ambiguousCommandError("review", matches)
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	errMsg := err.Error()
+	if !strings.Contains(errMsg, "repo-one") || !strings.Contains(errMsg, "repo-two") {
+		t.Errorf("error message should mention both repos: %s", errMsg)
+	}
+	if !strings.Contains(errMsg, "--repo") {
+		t.Errorf("error message should suggest --repo flag: %s", errMsg)
 	}
 }

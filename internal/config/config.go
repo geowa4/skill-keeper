@@ -10,6 +10,7 @@ import (
 func Init() {
 	viper.SetDefault("plugins-dir", DefaultPluginsDir())
 	viper.SetDefault("link-dir", DefaultLinkDir())
+	viper.SetDefault("commands-link-dir", DefaultCommandsLinkDir())
 
 	viper.SetConfigName("config")
 	viper.SetConfigType("yaml")
@@ -28,7 +29,12 @@ func PluginsDir() string {
 	return viper.GetString("plugins-dir")
 }
 
-// LinkDir returns the configured link directory.
+// LinkDir returns the configured link directory for skills.
 func LinkDir() string {
 	return viper.GetString("link-dir")
+}
+
+// CommandsLinkDir returns the configured link directory for commands.
+func CommandsLinkDir() string {
+	return viper.GetString("commands-link-dir")
 }

@@ -97,27 +97,39 @@ func runBundleCreate(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	selected := result.SelectedSkills()
-	if len(selected) == 0 {
-		fmt.Println("No skills selected. Bundle not created.")
+	selected := result.SelectedItems()
+	if len(selected.Skills) == 0 && len(selected.Commands) == 0 {
+		fmt.Println("No skills or commands selected. Bundle not created.")
 		return nil
 	}
 
 	// Build skill references in "repo-name/path/to/skill" format
 	var skillRefs []string
-	for _, s := range selected {
+	for _, s := range selected.Skills {
 		// Compute relative path from plugins directory
-		relPath, err := filepath.Rel(pluginsDir, s.SkillPath)
+		relPath, err := filepath.Rel(pluginsDir, s.ItemPath)
 		if err != nil {
 			relPath = filepath.Join(s.RepoName, s.Name)
 		}
 		skillRefs = append(skillRefs, relPath)
 	}
 
+	// Build command references in "repo-name/path/to/command.md" format
+	var commandRefs []string
+	for _, c := range selected.Commands {
+		// Compute relative path from plugins directory
+		relPath, err := filepath.Rel(pluginsDir, c.ItemPath)
+		if err != nil {
+			relPath = filepath.Join(c.RepoName, c.Name+".md")
+		}
+		commandRefs = append(commandRefs, relPath)
+	}
+
 	b := bundle.Bundle{
 		Name:        name,
 		Description: description,
 		Skills:      skillRefs,
+		Commands:    commandRefs,
 	}
 
 	bundlesDir := config.BundlesDir()
@@ -125,7 +137,16 @@ func runBundleCreate(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("saving bundle: %w", err)
 	}
 
-	fmt.Printf("Bundle '%s' created with %d skill%s.\n", name, len(skillRefs), pluralS(len(skillRefs)))
+	totalItems := len(skillRefs) + len(commandRefs)
+	fmt.Printf("Bundle '%s' created with %d item%s", name, totalItems, pluralS(totalItems))
+	if len(skillRefs) > 0 && len(commandRefs) > 0 {
+		fmt.Printf(" (%d skill%s, %d command%s)", len(skillRefs), pluralS(len(skillRefs)), len(commandRefs), pluralS(len(commandRefs)))
+	} else if len(skillRefs) > 0 {
+		fmt.Printf(" (%d skill%s)", len(skillRefs), pluralS(len(skillRefs)))
+	} else if len(commandRefs) > 0 {
+		fmt.Printf(" (%d command%s)", len(commandRefs), pluralS(len(commandRefs)))
+	}
+	fmt.Println(".")
 	fmt.Printf("Saved to %s\n", filepath.Join(bundlesDir, name+".yaml"))
 	return nil
 }

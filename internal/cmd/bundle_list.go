@@ -56,12 +56,17 @@ func runBundleList(cmd *cobra.Command, args []string) error {
 		for _, b := range bundles {
 			fmt.Println(b.Name)
 			fmt.Printf("  %s\n", b.Description)
-			fmt.Printf("  %d skills: %s\n", len(b.Skills), skillNamesList(b))
+			if len(b.Skills) > 0 {
+				fmt.Printf("  %d skill%s: %s\n", len(b.Skills), pluralS(len(b.Skills)), skillNamesList(b))
+			}
+			if len(b.Commands) > 0 {
+				fmt.Printf("  %d command%s: %s\n", len(b.Commands), pluralS(len(b.Commands)), commandNamesList(b))
+			}
 			fmt.Println()
 		}
 	} else {
 		for _, b := range bundles {
-			fmt.Printf("%s\t%d\t%s\n", b.Name, len(b.Skills), b.Description)
+			fmt.Printf("%s\t%d\t%d\t%s\n", b.Name, len(b.Skills), len(b.Commands), b.Description)
 		}
 	}
 
@@ -72,6 +77,21 @@ func skillNamesList(b bundle.Bundle) string {
 	names := make([]string, len(b.Skills))
 	for i, ref := range b.Skills {
 		names[i] = bundle.SkillName(ref)
+	}
+	result := ""
+	for i, name := range names {
+		if i > 0 {
+			result += ", "
+		}
+		result += name
+	}
+	return result
+}
+
+func commandNamesList(b bundle.Bundle) string {
+	names := make([]string, len(b.Commands))
+	for i, ref := range b.Commands {
+		names[i] = bundle.CommandName(ref)
 	}
 	result := ""
 	for i, name := range names {

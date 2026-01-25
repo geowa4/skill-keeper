@@ -18,6 +18,7 @@ func setupViewTestPlugins(t *testing.T) string {
 		filepath.Join(repoPath, ".claude-plugin"),
 		filepath.Join(repoPath, "skills", "pdf"),
 		filepath.Join(repoPath, "skills", "docx"),
+		filepath.Join(repoPath, "skills", "commands"),
 	} {
 		if err := os.MkdirAll(dir, 0755); err != nil {
 			t.Fatal(err)
@@ -43,6 +44,9 @@ func setupViewTestPlugins(t *testing.T) string {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(repoPath, "skills", "docx", "SKILL.md"), []byte("# DOCX Skill\n\nConverts documents to DOCX format.\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath, "skills", "commands", "review.md"), []byte("# Review Command\n\nReviews code changes.\n\n## Usage\n\nRun with a file path.\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -189,5 +193,97 @@ func TestViewSkill_GlamourRendering(t *testing.T) {
 	expected := "# PDF Skill\n\nConverts documents to PDF format.\n\n## Usage\n\nRun the skill with a document path.\n"
 	if string(content) != expected {
 		t.Errorf("raw content mismatch:\ngot:  %q\nwant: %q", string(content), expected)
+	}
+}
+
+func TestViewCommand_WithTypeFlag(t *testing.T) {
+	pluginsDir := setupViewTestPlugins(t)
+	repos, err := plugin.DiscoverSkills(pluginsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	matches := findCommandMatches(repos, "review", "")
+	if len(matches) != 1 {
+		t.Fatalf("expected 1 match, got %d", len(matches))
+	}
+
+	// Test that viewCommand with raw=true returns without error
+	err = viewCommand(matches[0], true)
+	if err != nil {
+		t.Fatalf("viewCommand(raw=true) error = %v", err)
+	}
+}
+
+func TestViewCommand_TypeInference(t *testing.T) {
+	pluginsDir := setupViewTestPlugins(t)
+	repos, err := plugin.DiscoverSkills(pluginsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// "review" only exists as a command, should auto-infer
+	matches := findCommandMatches(repos, "review", "")
+	if len(matches) != 1 {
+		t.Fatalf("expected 1 command match for 'review', got %d", len(matches))
+	}
+
+	skillMatches := findSkillMatches(repos, "review", "")
+	if len(skillMatches) != 0 {
+		t.Fatalf("expected 0 skill matches for 'review', got %d", len(skillMatches))
+	}
+
+	// Should successfully view the command
+	err = viewCommand(matches[0], true)
+	if err != nil {
+		t.Fatalf("viewCommand error = %v", err)
+	}
+}
+
+func TestViewCommand_RepoDisambiguation(t *testing.T) {
+	pluginsDir := setupViewTestPlugins(t)
+
+	// Add second repo with same command name
+	repoPath2 := filepath.Join(pluginsDir, "other-skills")
+	for _, dir := range []string{
+		filepath.Join(repoPath2, ".git"),
+		filepath.Join(repoPath2, ".claude-plugin"),
+		filepath.Join(repoPath2, "skills", "commands"),
+	} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	marketplace2 := `{
+		"name": "other-skills",
+		"owner": {"name": "Test", "email": "test@example.com"},
+		"plugins": [{"name": "other-plugin", "description": "Other", "source": "./skills", "skills": []}]
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath2, ".claude-plugin", "marketplace.json"), []byte(marketplace2), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath2, "skills", "commands", "review.md"), []byte("# Other Review\n\nDifferent review command.\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	repos, err := plugin.DiscoverSkills(pluginsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Without repo filter, should get multiple matches
+	matches := findCommandMatches(repos, "review", "")
+	if len(matches) != 2 {
+		t.Fatalf("expected 2 matches without filter, got %d", len(matches))
+	}
+
+	// With repo filter, should get exactly one
+	matches = findCommandMatches(repos, "review", "test-skills")
+	if len(matches) != 1 {
+		t.Fatalf("expected 1 match with filter, got %d", len(matches))
+	}
+	if matches[0].RepoName != "test-skills" {
+		t.Errorf("expected repo 'test-skills', got '%s'", matches[0].RepoName)
 	}
 }

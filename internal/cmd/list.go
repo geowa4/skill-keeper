@@ -13,8 +13,8 @@ import (
 
 var listCmd = &cobra.Command{
 	Use:   "list",
-	Short: "List all available skills",
-	Long:  "List all available skills organized by repository and plugin.",
+	Short: "List all available skills and commands",
+	Long:  "List all available skills and commands organized by repository and plugin.",
 	Example: `  skill-keeper list
   skill-keeper list --repo anthropics-skills
   skill-keeper list --plugin document-skills
@@ -29,10 +29,11 @@ func init() {
 	rootCmd.AddCommand(listCmd)
 }
 
-type skillJSON struct {
+type itemJSON struct {
 	Repository  string `json:"repository"`
 	Plugin      string `json:"plugin"`
-	Skill       string `json:"skill"`
+	Type        string `json:"type"` // "skill" or "command"
+	Name        string `json:"name"`
 	Description string `json:"description"`
 }
 
@@ -81,19 +82,36 @@ func runList(cmd *cobra.Command, args []string) error {
 }
 
 func listJSON(repos []plugin.Repository) error {
-	var items []skillJSON
+	var items []itemJSON
 	for _, repo := range repos {
 		for _, p := range repo.Marketplace.Plugins {
+			// Add skills
 			skills := plugin.ResolveSkills(repo)
 			for _, s := range skills {
 				if s.PluginName != p.Name {
 					continue
 				}
-				items = append(items, skillJSON{
+				items = append(items, itemJSON{
 					Repository:  repo.Name,
 					Plugin:      p.Name,
-					Skill:       s.Name,
+					Type:        "skill",
+					Name:        s.Name,
 					Description: s.Description,
+				})
+			}
+
+			// Add commands
+			commands := plugin.ResolveCommands(repo)
+			for _, c := range commands {
+				if c.PluginName != p.Name {
+					continue
+				}
+				items = append(items, itemJSON{
+					Repository:  repo.Name,
+					Plugin:      p.Name,
+					Type:        "command",
+					Name:        c.Name,
+					Description: c.Description,
 				})
 			}
 		}
@@ -109,7 +127,7 @@ func listJSON(repos []plugin.Repository) error {
 
 func listTree(repos []plugin.Repository) error {
 	if len(repos) == 0 {
-		fmt.Println("No skills found. Run 'skill-keeper clone <url>' to add a repository.")
+		fmt.Println("No skills or commands found. Run 'skill-keeper clone <url>' to add a repository.")
 		return nil
 	}
 
@@ -126,16 +144,53 @@ func listTree(repos []plugin.Repository) error {
 			fmt.Printf("%s%s\n", pluginPrefix, p.Name)
 
 			skills := resolvePluginSkills(repo, p)
-			for si, s := range skills {
-				isLastSkill := si == len(skills)-1
-				skillPrefix := "├── "
-				if isLastSkill {
-					skillPrefix = "└── "
+			commands := resolvePluginCommands(repo, p)
+
+			hasSkills := len(skills) > 0
+			hasCommands := len(commands) > 0
+
+			// Display Skills sub-tree
+			if hasSkills {
+				isLastCategory := !hasCommands
+				categoryPrefix := "├── "
+				categoryChildPrefix := "│   "
+				if isLastCategory {
+					categoryPrefix = "└── "
+					categoryChildPrefix = "    "
 				}
-				if s.Description != "" {
-					fmt.Printf("%s%s%s - %s\n", childPrefix, skillPrefix, s.Name, s.Description)
-				} else {
-					fmt.Printf("%s%s%s\n", childPrefix, skillPrefix, s.Name)
+				fmt.Printf("%s%sSkills\n", childPrefix, categoryPrefix)
+
+				for si, s := range skills {
+					isLastSkill := si == len(skills)-1
+					itemPrefix := "├── "
+					if isLastSkill {
+						itemPrefix = "└── "
+					}
+					if s.Description != "" {
+						fmt.Printf("%s%s%s%s - %s\n", childPrefix, categoryChildPrefix, itemPrefix, s.Name, s.Description)
+					} else {
+						fmt.Printf("%s%s%s%s\n", childPrefix, categoryChildPrefix, itemPrefix, s.Name)
+					}
+				}
+			}
+
+			// Display Commands sub-tree
+			if hasCommands {
+				categoryPrefix := "└── "
+				categoryChildPrefix := "    "
+				fmt.Printf("%s%sCommands\n", childPrefix, categoryPrefix)
+
+				for ci, c := range commands {
+					isLastCommand := ci == len(commands)-1
+					itemPrefix := "├── "
+					if isLastCommand {
+						itemPrefix = "└── "
+					}
+					if c.Description != "" {
+						fmt.Printf("%s%s%s%s - %s\n", childPrefix, categoryChildPrefix, itemPrefix, c.Name, c.Description)
+					} else {
+						fmt.Printf("%s%s%s%s\n", childPrefix, categoryChildPrefix, itemPrefix, c.Name)
+					}
 				}
 			}
 		}
@@ -149,9 +204,17 @@ func listTree(repos []plugin.Repository) error {
 func listPlain(repos []plugin.Repository) error {
 	for _, repo := range repos {
 		for _, p := range repo.Marketplace.Plugins {
+			// List skills
 			skills := resolvePluginSkills(repo, p)
 			for _, s := range skills {
-				parts := []string{repo.Name, p.Name, s.Name, s.Description}
+				parts := []string{repo.Name, p.Name, "skill", s.Name, s.Description}
+				fmt.Println(strings.Join(parts, "\t"))
+			}
+
+			// List commands
+			commands := resolvePluginCommands(repo, p)
+			for _, c := range commands {
+				parts := []string{repo.Name, p.Name, "command", c.Name, c.Description}
 				fmt.Println(strings.Join(parts, "\t"))
 			}
 		}
@@ -165,6 +228,17 @@ func resolvePluginSkills(repo plugin.Repository, p plugin.Plugin) []plugin.Skill
 	for _, s := range allSkills {
 		if s.PluginName == p.Name {
 			filtered = append(filtered, s)
+		}
+	}
+	return filtered
+}
+
+func resolvePluginCommands(repo plugin.Repository, p plugin.Plugin) []plugin.Command {
+	allCommands := plugin.ResolveCommands(repo)
+	var filtered []plugin.Command
+	for _, c := range allCommands {
+		if c.PluginName == p.Name {
+			filtered = append(filtered, c)
 		}
 	}
 	return filtered
