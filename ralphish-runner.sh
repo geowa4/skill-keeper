@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-MAX_REVIEW_RETRIES=20
+MAX_REVIEW_RETRIES=50
 
 # Detect timeout command (GNU coreutils)
 if command -v timeout &>/dev/null; then
