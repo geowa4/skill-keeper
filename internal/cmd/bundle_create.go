@@ -107,7 +107,7 @@ func runBundleCreate(cmd *cobra.Command, args []string) error {
 	var skillRefs []string
 	for _, s := range selected {
 		// Compute relative path from plugins directory
-		relPath, err := filepath.Rel(pluginsDir, s.SkillPath)
+		relPath, err := filepath.Rel(pluginsDir, s.ItemPath)
 		if err != nil {
 			relPath = filepath.Join(s.RepoName, s.Name)
 		}

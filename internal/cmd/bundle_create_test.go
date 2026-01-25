@@ -25,13 +25,15 @@ func TestBundleCreateSkillRefs(t *testing.T) {
 	selected := []*tui.TreeNode{
 		{
 			Name:       "pdf",
-			SkillPath:  filepath.Join(repoPath, "skills", "pdf"),
+			NodeType:   tui.NodeTypeSkill,
+			ItemPath:   filepath.Join(repoPath, "skills", "pdf"),
 			RepoName:   "test-skills",
 			PluginName: "doc-skills",
 		},
 		{
 			Name:       "docx",
-			SkillPath:  filepath.Join(repoPath, "skills", "docx"),
+			NodeType:   tui.NodeTypeSkill,
+			ItemPath:   filepath.Join(repoPath, "skills", "docx"),
 			RepoName:   "test-skills",
 			PluginName: "doc-skills",
 		},
@@ -40,7 +42,7 @@ func TestBundleCreateSkillRefs(t *testing.T) {
 	// Build skill references using the same logic as runBundleCreate
 	var skillRefs []string
 	for _, s := range selected {
-		relPath, err := filepath.Rel(pluginsDir, s.SkillPath)
+		relPath, err := filepath.Rel(pluginsDir, s.ItemPath)
 		if err != nil {
 			relPath = filepath.Join(s.RepoName, s.Name)
 		}
@@ -118,13 +120,15 @@ func TestBundleCreateMultipleRepos(t *testing.T) {
 	selected := []*tui.TreeNode{
 		{
 			Name:       "s1",
-			SkillPath:  filepath.Join(repoA, "skills", "s1"),
+			NodeType:   tui.NodeTypeSkill,
+			ItemPath:   filepath.Join(repoA, "skills", "s1"),
 			RepoName:   "repo-a",
 			PluginName: "plugin-a",
 		},
 		{
 			Name:       "t1",
-			SkillPath:  filepath.Join(repoB, "tools", "t1"),
+			NodeType:   tui.NodeTypeSkill,
+			ItemPath:   filepath.Join(repoB, "tools", "t1"),
 			RepoName:   "repo-b",
 			PluginName: "plugin-b",
 		},
@@ -132,7 +136,7 @@ func TestBundleCreateMultipleRepos(t *testing.T) {
 
 	var skillRefs []string
 	for _, s := range selected {
-		relPath, err := filepath.Rel(pluginsDir, s.SkillPath)
+		relPath, err := filepath.Rel(pluginsDir, s.ItemPath)
 		if err != nil {
 			relPath = filepath.Join(s.RepoName, s.Name)
 		}

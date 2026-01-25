@@ -72,21 +72,21 @@ func runLinkInteractive(cmd *cobra.Command, args []string) error {
 	if dryRun {
 		fmt.Printf("Would link %d skill%s to %s:\n", len(selected), pluralS(len(selected)), linkDir)
 		for _, s := range selected {
-			fmt.Printf("  %s -> %s\n", s.Name, s.SkillPath)
+			fmt.Printf("  %s -> %s\n", s.Name, s.ItemPath)
 		}
 		return nil
 	}
 
 	for _, s := range selected {
 		linkPath := filepath.Join(linkDir, s.Name)
-		if err := symlink.Create(linkPath, s.SkillPath); err != nil {
+		if err := symlink.Create(linkPath, s.ItemPath); err != nil {
 			return fmt.Errorf("linking skill %s: %w", s.Name, err)
 		}
 	}
 
 	fmt.Printf("Linked %d skill%s to %s/:\n", len(selected), pluralS(len(selected)), linkDir)
 	for _, s := range selected {
-		fmt.Printf("  %s -> %s\n", s.Name, s.SkillPath)
+		fmt.Printf("  %s -> %s\n", s.Name, s.ItemPath)
 	}
 	return nil
 }
@@ -107,7 +107,8 @@ func buildTreeFromRepos(repos []plugin.Repository) []*tui.TreeNode {
 				if s.PluginName == p.Name {
 					skillNode := &tui.TreeNode{
 						Name:       s.Name,
-						SkillPath:  s.Path,
+						NodeType:   tui.NodeTypeSkill,
+						ItemPath:   s.Path,
 						RepoName:   s.RepoName,
 						PluginName: s.PluginName,
 					}

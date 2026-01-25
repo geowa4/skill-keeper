@@ -15,14 +15,14 @@ func testTree() []*TreeNode {
 				{
 					Name: "plugin-1",
 					Children: []*TreeNode{
-						{Name: "skill-x", SkillPath: "/path/skill-x", RepoName: "repo-a", PluginName: "plugin-1"},
-						{Name: "skill-y", SkillPath: "/path/skill-y", RepoName: "repo-a", PluginName: "plugin-1"},
+						{Name: "skill-x", NodeType: NodeTypeSkill, ItemPath: "/path/skill-x", RepoName: "repo-a", PluginName: "plugin-1"},
+						{Name: "skill-y", NodeType: NodeTypeSkill, ItemPath: "/path/skill-y", RepoName: "repo-a", PluginName: "plugin-1"},
 					},
 				},
 				{
 					Name: "plugin-2",
 					Children: []*TreeNode{
-						{Name: "skill-z", SkillPath: "/path/skill-z", RepoName: "repo-a", PluginName: "plugin-2"},
+						{Name: "skill-z", NodeType: NodeTypeSkill, ItemPath: "/path/skill-z", RepoName: "repo-a", PluginName: "plugin-2"},
 					},
 				},
 			},
@@ -33,7 +33,7 @@ func testTree() []*TreeNode {
 				{
 					Name: "plugin-3",
 					Children: []*TreeNode{
-						{Name: "skill-w", SkillPath: "/path/skill-w", RepoName: "repo-b", PluginName: "plugin-3"},
+						{Name: "skill-w", NodeType: NodeTypeSkill, ItemPath: "/path/skill-w", RepoName: "repo-b", PluginName: "plugin-3"},
 					},
 				},
 			},
@@ -375,8 +375,8 @@ func TestTreeModel_SelectedSkills(t *testing.T) {
 	if skills[0].Name != "skill-x" {
 		t.Errorf("expected skill-x, got %s", skills[0].Name)
 	}
-	if skills[0].SkillPath != "/path/skill-x" {
-		t.Errorf("expected /path/skill-x, got %s", skills[0].SkillPath)
+	if skills[0].ItemPath != "/path/skill-x" {
+		t.Errorf("expected /path/skill-x, got %s", skills[0].ItemPath)
 	}
 }
 
@@ -475,4 +475,197 @@ func contains(s, substr string) bool {
 		}
 	}
 	return false
+}
+
+func testTreeWithCommands() []*TreeNode {
+	return []*TreeNode{
+		{
+			Name:     "repo-a",
+			NodeType: NodeTypeRepo,
+			Expanded: true,
+			Children: []*TreeNode{
+				{
+					Name:     "plugin-1",
+					NodeType: NodeTypePlugin,
+					Children: []*TreeNode{
+						{
+							Name:     "Skills",
+							NodeType: NodeTypeCategory,
+							Children: []*TreeNode{
+								{Name: "skill-x", NodeType: NodeTypeSkill, ItemPath: "/path/skill-x", RepoName: "repo-a", PluginName: "plugin-1"},
+								{Name: "skill-y", NodeType: NodeTypeSkill, ItemPath: "/path/skill-y", RepoName: "repo-a", PluginName: "plugin-1"},
+							},
+						},
+						{
+							Name:     "Commands",
+							NodeType: NodeTypeCategory,
+							Children: []*TreeNode{
+								{Name: "cmd-a", NodeType: NodeTypeCommand, ItemPath: "/path/cmd-a.md", RepoName: "repo-a", PluginName: "plugin-1"},
+								{Name: "cmd-b", NodeType: NodeTypeCommand, ItemPath: "/path/cmd-b.md", RepoName: "repo-a", PluginName: "plugin-1"},
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+}
+
+func TestTreeModel_SelectedItems(t *testing.T) {
+	m := NewTreeModel(testTreeWithCommands())
+
+	// Select all in repo-a to select everything
+	result, _ := m.Update(keyMsg("a"))
+	m = result.(TreeModel)
+
+	items := m.SelectedItems()
+
+	// Should have 2 skills and 2 commands
+	if len(items.Skills) != 2 {
+		t.Errorf("expected 2 skills selected, got %d", len(items.Skills))
+		for i, s := range items.Skills {
+			t.Logf("  Skill %d: %s (NodeType=%d)", i, s.Name, s.NodeType)
+		}
+	}
+	if len(items.Commands) != 2 {
+		t.Errorf("expected 2 commands selected, got %d", len(items.Commands))
+		for i, c := range items.Commands {
+			t.Logf("  Command %d: %s (NodeType=%d)", i, c.Name, c.NodeType)
+		}
+	}
+
+	// Verify we have the right names
+	if len(items.Skills) >= 2 {
+		skillNames := []string{items.Skills[0].Name, items.Skills[1].Name}
+		hasSkillX := false
+		hasSkillY := false
+		for _, name := range skillNames {
+			if name == "skill-x" {
+				hasSkillX = true
+			}
+			if name == "skill-y" {
+				hasSkillY = true
+			}
+		}
+		if !hasSkillX || !hasSkillY {
+			t.Errorf("expected skills skill-x and skill-y, got %v", skillNames)
+		}
+	}
+
+	if len(items.Commands) >= 2 {
+		cmdNames := []string{items.Commands[0].Name, items.Commands[1].Name}
+		hasCmdA := false
+		hasCmdB := false
+		for _, name := range cmdNames {
+			if name == "cmd-a" {
+				hasCmdA = true
+			}
+			if name == "cmd-b" {
+				hasCmdB = true
+			}
+		}
+		if !hasCmdA || !hasCmdB {
+			t.Errorf("expected commands cmd-a and cmd-b, got %v", cmdNames)
+		}
+	}
+}
+
+func TestTreeModel_ViewWithCommands(t *testing.T) {
+	m := NewTreeModel(testTreeWithCommands())
+
+	// Navigate: repo-a (0) -> plugin-1 (1) -> Skills (2) -> skill-x (3)
+	// Start at repo-a
+	// Move down to plugin-1
+	result, _ := m.Update(keyMsg("j"))
+	m = result.(TreeModel)
+	// Expand plugin-1 to see Skills and Commands
+	result, _ = m.Update(keyMsg("l"))
+	m = result.(TreeModel)
+	// Move down to Skills
+	result, _ = m.Update(keyMsg("j"))
+	m = result.(TreeModel)
+	// Expand Skills category
+	result, _ = m.Update(keyMsg("l"))
+	m = result.(TreeModel)
+	// Move down to skill-x
+	result, _ = m.Update(keyMsg("j"))
+	m = result.(TreeModel)
+	// Select skill-x
+	result, _ = m.Update(keyMsg(" "))
+	m = result.(TreeModel)
+
+	// Now navigate to Commands
+	// Current position is skill-x, move down to skill-y
+	result, _ = m.Update(keyMsg("j"))
+	m = result.(TreeModel)
+	// Move down to Commands category
+	result, _ = m.Update(keyMsg("j"))
+	m = result.(TreeModel)
+	// Expand Commands category
+	result, _ = m.Update(keyMsg("l"))
+	m = result.(TreeModel)
+	// Move down to cmd-a
+	result, _ = m.Update(keyMsg("j"))
+	m = result.(TreeModel)
+	// Select cmd-a
+	result, _ = m.Update(keyMsg(" "))
+	m = result.(TreeModel)
+
+	view := m.View()
+	// Should show "[1 skill, 1 command selected]"
+	if !containsStr(view, "[1 skill, 1 command selected]") {
+		t.Errorf("expected view to contain '[1 skill, 1 command selected]', got: %s", view)
+	}
+}
+
+func TestTreeModel_ViewWithOnlySkills(t *testing.T) {
+	m := NewTreeModel(testTree())
+
+	// Select one skill
+	result, _ := m.Update(keyMsg("j"))
+	m = result.(TreeModel)
+	result, _ = m.Update(keyMsg("l"))
+	m = result.(TreeModel)
+	result, _ = m.Update(keyMsg("j"))
+	m = result.(TreeModel)
+	result, _ = m.Update(keyMsg(" "))
+	m = result.(TreeModel)
+
+	view := m.View()
+	// Should show "[1 skill selected]" (no commands)
+	if !containsStr(view, "[1 skill selected]") {
+		t.Errorf("expected view to contain '[1 skill selected]', got: %s", view)
+	}
+}
+
+func TestTreeModel_NodeTypeDistinction(t *testing.T) {
+	m := NewTreeModel(testTreeWithCommands())
+
+	// Select all in repo-a
+	result, _ := m.Update(keyMsg("a"))
+	m = result.(TreeModel)
+
+	items := m.SelectedItems()
+
+	// Should have 2 skills and 2 commands
+	if len(items.Skills) != 2 {
+		t.Errorf("expected 2 skills, got %d", len(items.Skills))
+	}
+	if len(items.Commands) != 2 {
+		t.Errorf("expected 2 commands, got %d", len(items.Commands))
+	}
+
+	// Verify all skills have NodeTypeSkill
+	for _, skill := range items.Skills {
+		if skill.NodeType != NodeTypeSkill {
+			t.Errorf("expected NodeTypeSkill for %s, got %d", skill.Name, skill.NodeType)
+		}
+	}
+
+	// Verify all commands have NodeTypeCommand
+	for _, cmd := range items.Commands {
+		if cmd.NodeType != NodeTypeCommand {
+			t.Errorf("expected NodeTypeCommand for %s, got %d", cmd.Name, cmd.NodeType)
+		}
+	}
 }

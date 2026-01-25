@@ -16,15 +16,27 @@ const (
 	Partial
 )
 
+// NodeType represents the type of a tree node.
+type NodeType int
+
+const (
+	NodeTypeRepo NodeType = iota
+	NodeTypePlugin
+	NodeTypeCategory // "Skills" or "Commands"
+	NodeTypeSkill
+	NodeTypeCommand
+)
+
 // TreeNode represents a node in the skill tree hierarchy.
 type TreeNode struct {
 	Name     string
 	Children []*TreeNode
 	Expanded bool
 	Selected SelectionState
+	NodeType NodeType
 
-	// Leaf node metadata (only set for skill nodes)
-	SkillPath  string // Absolute path to skill directory
+	// Leaf node metadata (only set for skill/command nodes)
+	ItemPath   string // Absolute path to skill directory or command file
 	RepoName   string // Repository name
 	PluginName string // Plugin name
 }
@@ -154,9 +166,16 @@ func (m TreeModel) View() string {
 		b.WriteString("\n")
 	}
 
-	count := m.SelectedCount()
+	items := m.SelectedItems()
+	skillCount := len(items.Skills)
+	commandCount := len(items.Commands)
 	b.WriteString("\n")
-	b.WriteString(statusStyle.Render(fmt.Sprintf("[%d skill%s selected]", count, pluralS(count))))
+	if commandCount > 0 {
+		b.WriteString(statusStyle.Render(fmt.Sprintf("[%d skill%s, %d command%s selected]",
+			skillCount, pluralS(skillCount), commandCount, pluralS(commandCount))))
+	} else {
+		b.WriteString(statusStyle.Render(fmt.Sprintf("[%d skill%s selected]", skillCount, pluralS(skillCount))))
+	}
 	b.WriteString("\n\n")
 	b.WriteString(helpStyle.Render("↑/k up • ↓/j down • →/l expand • ←/h collapse • space toggle • a select all • enter confirm • q quit"))
 
@@ -328,24 +347,42 @@ func (m TreeModel) countSelected(node *TreeNode) int {
 	return count
 }
 
-// SelectedSkills returns the selected leaf nodes (skills).
-func (m TreeModel) SelectedSkills() []*TreeNode {
-	var skills []*TreeNode
-	for _, node := range m.root {
-		m.collectSelected(node, &skills)
-	}
-	return skills
+// SelectedItems contains the selected skills and commands.
+type SelectedItems struct {
+	Skills   []*TreeNode
+	Commands []*TreeNode
 }
 
-func (m TreeModel) collectSelected(node *TreeNode, skills *[]*TreeNode) {
+// SelectedItems returns the selected leaf nodes separated by type.
+func (m TreeModel) SelectedItems() SelectedItems {
+	items := SelectedItems{
+		Skills:   []*TreeNode{},
+		Commands: []*TreeNode{},
+	}
+	for _, node := range m.root {
+		m.collectSelected(node, &items)
+	}
+	return items
+}
+
+// SelectedSkills returns the selected skill nodes (for backward compatibility).
+func (m TreeModel) SelectedSkills() []*TreeNode {
+	return m.SelectedItems().Skills
+}
+
+func (m TreeModel) collectSelected(node *TreeNode, items *SelectedItems) {
 	if node.IsLeaf() {
 		if node.Selected == Selected {
-			*skills = append(*skills, node)
+			if node.NodeType == NodeTypeCommand {
+				items.Commands = append(items.Commands, node)
+			} else {
+				items.Skills = append(items.Skills, node)
+			}
 		}
 		return
 	}
 	for _, child := range node.Children {
-		m.collectSelected(child, skills)
+		m.collectSelected(child, items)
 	}
 }
 
