@@ -45,6 +45,7 @@ type Repository struct {
 	Name        string
 	Path        string
 	Marketplace Marketplace
+	MCPServers  []MCPServer // MCP servers from .claude-plugin/mcp-servers.json
 }
 
 // MCPServerType represents the transport type for an MCP server.
