@@ -46,3 +46,28 @@ type Repository struct {
 	Path        string
 	Marketplace Marketplace
 }
+
+// MCPServerType represents the transport type for an MCP server.
+type MCPServerType string
+
+const (
+	MCPServerTypeHTTP  MCPServerType = "http"
+	MCPServerTypeStdio MCPServerType = "stdio"
+	MCPServerTypeSSE   MCPServerType = "sse"
+)
+
+// MCPServer represents an MCP server configuration.
+// It supports all three transport types: HTTP, Stdio, and SSE.
+type MCPServer struct {
+	Name    string            // Server name (key in mcp-servers.json)
+	Type    MCPServerType     // Transport type: "http", "stdio", or "sse"
+	URL     string            // URL for HTTP/SSE transports
+	Headers map[string]string // HTTP headers for HTTP/SSE transports
+	Command string            // Command for Stdio transport
+	Args    []string          // Arguments for Stdio transport
+	Env     map[string]string // Environment variables (all transports)
+
+	// Source tracking
+	RepoName string // Name of containing repository (empty for user-defined)
+	Source   string // "plugin:<repo-name>" or "user"
+}
