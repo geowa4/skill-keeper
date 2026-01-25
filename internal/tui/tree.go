@@ -22,9 +22,10 @@ type NodeType int
 const (
 	NodeTypeRepo NodeType = iota
 	NodeTypePlugin
-	NodeTypeCategory // "Skills" or "Commands"
+	NodeTypeCategory // "Skills", "Commands", or "MCP Servers"
 	NodeTypeSkill
 	NodeTypeCommand
+	NodeTypeMCPServer
 )
 
 // TreeNode represents a node in the skill tree hierarchy.
@@ -157,7 +158,7 @@ func (m TreeModel) View() string {
 
 	var b strings.Builder
 
-	b.WriteString(titleStyle.Render("Select skills to link (Space to toggle, Enter to confirm)"))
+	b.WriteString(titleStyle.Render("Select items (Space to toggle, Enter to confirm)"))
 	b.WriteString("\n\n")
 
 	for i, vn := range m.visible {
@@ -169,13 +170,9 @@ func (m TreeModel) View() string {
 	items := m.SelectedItems()
 	skillCount := len(items.Skills)
 	commandCount := len(items.Commands)
+	mcpCount := len(items.MCPServers)
 	b.WriteString("\n")
-	if commandCount > 0 {
-		b.WriteString(statusStyle.Render(fmt.Sprintf("[%d skill%s, %d command%s selected]",
-			skillCount, pluralS(skillCount), commandCount, pluralS(commandCount))))
-	} else {
-		b.WriteString(statusStyle.Render(fmt.Sprintf("[%d skill%s selected]", skillCount, pluralS(skillCount))))
-	}
+	b.WriteString(statusStyle.Render(formatSelectionStatus(skillCount, commandCount, mcpCount)))
 	b.WriteString("\n\n")
 	b.WriteString(helpStyle.Render("↑/k up • ↓/j down • →/l expand • ←/h collapse • space toggle • a select all • enter confirm • q quit"))
 
@@ -347,17 +344,19 @@ func (m TreeModel) countSelected(node *TreeNode) int {
 	return count
 }
 
-// SelectedItems contains the selected skills and commands.
+// SelectedItems contains the selected skills, commands, and MCP servers.
 type SelectedItems struct {
-	Skills   []*TreeNode
-	Commands []*TreeNode
+	Skills     []*TreeNode
+	Commands   []*TreeNode
+	MCPServers []*TreeNode
 }
 
 // SelectedItems returns the selected leaf nodes separated by type.
 func (m TreeModel) SelectedItems() SelectedItems {
 	items := SelectedItems{
-		Skills:   []*TreeNode{},
-		Commands: []*TreeNode{},
+		Skills:     []*TreeNode{},
+		Commands:   []*TreeNode{},
+		MCPServers: []*TreeNode{},
 	}
 	for _, node := range m.root {
 		m.collectSelected(node, &items)
@@ -373,9 +372,12 @@ func (m TreeModel) SelectedSkills() []*TreeNode {
 func (m TreeModel) collectSelected(node *TreeNode, items *SelectedItems) {
 	if node.IsLeaf() {
 		if node.Selected == Selected {
-			if node.NodeType == NodeTypeCommand {
+			switch node.NodeType {
+			case NodeTypeCommand:
 				items.Commands = append(items.Commands, node)
-			} else {
+			case NodeTypeMCPServer:
+				items.MCPServers = append(items.MCPServers, node)
+			default:
 				items.Skills = append(items.Skills, node)
 			}
 		}
@@ -396,4 +398,34 @@ func pluralS(n int) string {
 		return ""
 	}
 	return "s"
+}
+
+// formatSelectionStatus builds a status string showing counts of selected items.
+func formatSelectionStatus(skillCount, commandCount, mcpCount int) string {
+	var parts []string
+	if skillCount > 0 {
+		parts = append(parts, fmt.Sprintf("%d skill%s", skillCount, pluralS(skillCount)))
+	}
+	if commandCount > 0 {
+		parts = append(parts, fmt.Sprintf("%d command%s", commandCount, pluralS(commandCount)))
+	}
+	if mcpCount > 0 {
+		parts = append(parts, fmt.Sprintf("%d MCP server%s", mcpCount, pluralS(mcpCount)))
+	}
+
+	totalCount := skillCount + commandCount + mcpCount
+	if totalCount == 0 {
+		return "[0 items selected]"
+	}
+
+	// Join parts with commas
+	result := "["
+	for i, part := range parts {
+		if i > 0 {
+			result += ", "
+		}
+		result += part
+	}
+	result += " selected]"
+	return result
 }

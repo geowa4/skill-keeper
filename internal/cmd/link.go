@@ -526,6 +526,10 @@ func ambiguousCommandError(commandName string, matches []plugin.Command) error {
 }
 
 func buildTreeFromRepos(repos []plugin.Repository) []*tui.TreeNode {
+	return buildTreeFromReposWithMCP(repos, nil)
+}
+
+func buildTreeFromReposWithMCP(repos []plugin.Repository, mcpServers []plugin.MCPServer) []*tui.TreeNode {
 	var roots []*tui.TreeNode
 	for _, repo := range repos {
 		repoNode := &tui.TreeNode{
@@ -608,6 +612,24 @@ func buildTreeFromRepos(repos []plugin.Repository) []*tui.TreeNode {
 			roots = append(roots, repoNode)
 		}
 	}
+
+	// Add MCP Servers as a separate top-level node if there are any
+	if len(mcpServers) > 0 {
+		mcpRootNode := &tui.TreeNode{
+			Name:     "MCP Servers",
+			NodeType: tui.NodeTypeCategory,
+			Expanded: true,
+		}
+		for _, s := range mcpServers {
+			serverNode := &tui.TreeNode{
+				Name:     s.Name,
+				NodeType: tui.NodeTypeMCPServer,
+			}
+			mcpRootNode.Children = append(mcpRootNode.Children, serverNode)
+		}
+		roots = append(roots, mcpRootNode)
+	}
+
 	return roots
 }
 
