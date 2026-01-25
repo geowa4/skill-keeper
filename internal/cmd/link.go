@@ -22,14 +22,13 @@ var linkCmd = &cobra.Command{
 	Example: `  skill-keeper link
   skill-keeper link --skill pdf --skill custom-skill --command review
   skill-keeper link --bundle my-bundle --bundle another-bundle
-  skill-keeper link --dir ./my-project/.claude/skills
+  skill-keeper link --target-dir ./my-project/.claude
   skill-keeper link --dry-run`,
 	RunE: runLinkInteractive,
 }
 
 func init() {
-	linkCmd.Flags().String("dir", "", "Override link directory")
-	linkCmd.Flags().String("commands-dir", "", "Override commands link directory")
+	linkCmd.Flags().String("target-dir", "", "Override target directory (default: .claude)")
 	linkCmd.Flags().Bool("dry-run", false, "Show what would be linked without creating symlinks")
 	linkCmd.Flags().StringSlice("skill", nil, "Link specific skill(s) by name (can be repeated)")
 	linkCmd.Flags().StringSlice("command", nil, "Link specific command(s) by name (can be repeated)")
@@ -42,12 +41,10 @@ func init() {
 func runLinkInteractive(cmd *cobra.Command, args []string) error {
 	pluginsDir := config.PluginsDir()
 	linkDir := config.LinkDir()
-	if dir, _ := cmd.Flags().GetString("dir"); dir != "" {
-		linkDir = dir
-	}
 	commandsLinkDir := config.CommandsLinkDir()
-	if dir, _ := cmd.Flags().GetString("commands-dir"); dir != "" {
-		commandsLinkDir = dir
+	if targetDir, _ := cmd.Flags().GetString("target-dir"); targetDir != "" {
+		linkDir = filepath.Join(targetDir, "skills")
+		commandsLinkDir = filepath.Join(targetDir, "commands")
 	}
 	dryRun, _ := cmd.Flags().GetBool("dry-run")
 
