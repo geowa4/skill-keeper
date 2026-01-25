@@ -199,8 +199,9 @@ func TestRunLinkNonInteractive_SingleSkill(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithCommands(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, []string{"pdf"}, nil, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, []string{"pdf"}, nil, nil, nil, "", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -216,8 +217,9 @@ func TestRunLinkNonInteractive_SingleCommand(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithCommands(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, nil, []string{"review"}, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, []string{"review"}, nil, nil, "", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -233,8 +235,9 @@ func TestRunLinkNonInteractive_MultipleSkillsAndCommands(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithCommands(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, []string{"pdf", "docx"}, []string{"review", "test"}, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, []string{"pdf", "docx"}, []string{"review", "test"}, nil, nil, "", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -260,8 +263,9 @@ func TestRunLinkNonInteractive_Plugin(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithCommands(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, nil, nil, nil, "test-plugin", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, nil, nil, "test-plugin", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -287,8 +291,9 @@ func TestRunLinkNonInteractive_PluginNotFound(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithCommands(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, nil, nil, nil, "nonexistent", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, nil, nil, "nonexistent", "", false)
 	if err == nil {
 		t.Fatal("expected error for nonexistent plugin, got nil")
 	}
@@ -301,8 +306,9 @@ func TestRunLinkNonInteractive_SkillNotFound(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithCommands(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, []string{"nonexistent"}, nil, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, []string{"nonexistent"}, nil, nil, nil, "", "", false)
 	if err == nil {
 		t.Fatal("expected error for nonexistent skill, got nil")
 	}
@@ -315,8 +321,9 @@ func TestRunLinkNonInteractive_CommandNotFound(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithCommands(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, nil, []string{"nonexistent"}, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, []string{"nonexistent"}, nil, nil, "", "", false)
 	if err == nil {
 		t.Fatal("expected error for nonexistent command, got nil")
 	}
@@ -329,8 +336,9 @@ func TestRunLinkNonInteractive_DryRun(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithCommands(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, []string{"pdf"}, []string{"review"}, nil, "", "", true)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, []string{"pdf"}, []string{"review"}, nil, nil, "", "", true)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -343,5 +351,233 @@ func TestRunLinkNonInteractive_DryRun(t *testing.T) {
 	cmdLinkPath := filepath.Join(commandsLinkDir, "review.md")
 	if _, err := os.Stat(cmdLinkPath); err == nil {
 		t.Error("expected no command link in dry-run mode")
+	}
+}
+
+// setupLinkTestPluginsWithMCP creates a test plugins directory with MCP servers
+func setupLinkTestPluginsWithMCP(t *testing.T) string {
+	t.Helper()
+	pluginsDir := t.TempDir()
+
+	repoPath := filepath.Join(pluginsDir, "test-repo")
+	for _, dir := range []string{
+		filepath.Join(repoPath, ".git"),
+		filepath.Join(repoPath, ".claude-plugin"),
+	} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	marketplace := `{
+		"name": "test-repo",
+		"owner": {"name": "Test", "email": "test@example.com"},
+		"plugins": []
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	mcpServers := `{
+		"mcpServers": {
+			"github-tools": {
+				"type": "http",
+				"url": "https://api.github.com/mcp"
+			},
+			"local-server": {
+				"type": "stdio",
+				"command": "node",
+				"args": ["server.js"]
+			}
+		}
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "mcp-servers.json"), []byte(mcpServers), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	return pluginsDir
+}
+
+func TestRunLinkNonInteractive_SingleMCPServer(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithMCP(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	mcpTargetDir := t.TempDir()
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, []string{"github-tools"}, nil, "", "", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify .mcp.json was created
+	mcpPath := filepath.Join(mcpTargetDir, ".mcp.json")
+	data, err := os.ReadFile(mcpPath)
+	if err != nil {
+		t.Fatalf("expected .mcp.json to exist, got error: %v", err)
+	}
+
+	// Verify content includes the server
+	content := string(data)
+	if !contains(content, "github-tools") {
+		t.Errorf("expected .mcp.json to contain 'github-tools', got: %s", content)
+	}
+	if !contains(content, "https://api.github.com/mcp") {
+		t.Errorf("expected .mcp.json to contain server URL, got: %s", content)
+	}
+}
+
+func TestRunLinkNonInteractive_MultipleMCPServers(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithMCP(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	mcpTargetDir := t.TempDir()
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, []string{"github-tools", "local-server"}, nil, "", "", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify .mcp.json was created with both servers
+	mcpPath := filepath.Join(mcpTargetDir, ".mcp.json")
+	data, err := os.ReadFile(mcpPath)
+	if err != nil {
+		t.Fatalf("expected .mcp.json to exist, got error: %v", err)
+	}
+
+	content := string(data)
+	if !contains(content, "github-tools") {
+		t.Errorf("expected .mcp.json to contain 'github-tools', got: %s", content)
+	}
+	if !contains(content, "local-server") {
+		t.Errorf("expected .mcp.json to contain 'local-server', got: %s", content)
+	}
+}
+
+func TestRunLinkNonInteractive_MCPServerNotFound(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithMCP(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	mcpTargetDir := t.TempDir()
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, []string{"nonexistent"}, nil, "", "", false)
+	if err == nil {
+		t.Fatal("expected error for nonexistent MCP server, got nil")
+	}
+	if !contains(err.Error(), "MCP server 'nonexistent' not found") {
+		t.Errorf("expected 'MCP server not found' error, got: %v", err)
+	}
+}
+
+func TestRunLinkNonInteractive_MCPServerDryRun(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithMCP(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	mcpTargetDir := t.TempDir()
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, []string{"github-tools"}, nil, "", "", true)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify .mcp.json was NOT created in dry-run mode
+	mcpPath := filepath.Join(mcpTargetDir, ".mcp.json")
+	if _, err := os.Stat(mcpPath); err == nil {
+		t.Error("expected no .mcp.json in dry-run mode")
+	}
+}
+
+func TestRunLinkNonInteractive_MixedSkillsCommandsMCP(t *testing.T) {
+	// Setup plugins with both skills/commands and MCP servers
+	pluginsDir := t.TempDir()
+
+	repoPath := filepath.Join(pluginsDir, "test-repo")
+	for _, dir := range []string{
+		filepath.Join(repoPath, ".git"),
+		filepath.Join(repoPath, ".claude-plugin"),
+		filepath.Join(repoPath, "skills", "pdf"),
+		filepath.Join(repoPath, "skills", "commands"),
+	} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	marketplace := `{
+		"name": "test-repo",
+		"owner": {"name": "Test", "email": "test@example.com"},
+		"plugins": [{"name": "test-plugin", "description": "Test", "source": "./skills", "skills": ["./pdf"]}]
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath, "skills", "pdf", "SKILL.md"), []byte("# PDF\n\nPDF tools"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath, "skills", "commands", "review.md"), []byte("# Review\n\nReview code"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	mcpServers := `{"mcpServers": {"github-tools": {"type": "http", "url": "https://api.github.com/mcp"}}}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "mcp-servers.json"), []byte(mcpServers), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	mcpTargetDir := t.TempDir()
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, []string{"pdf"}, []string{"review"}, []string{"github-tools"}, nil, "", "", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify skill was linked
+	if _, err := os.Readlink(filepath.Join(linkDir, "pdf")); err != nil {
+		t.Errorf("expected skill link to exist, got error: %v", err)
+	}
+
+	// Verify command was linked
+	if _, err := os.Readlink(filepath.Join(commandsLinkDir, "review.md")); err != nil {
+		t.Errorf("expected command link to exist, got error: %v", err)
+	}
+
+	// Verify .mcp.json was created
+	data, err := os.ReadFile(filepath.Join(mcpTargetDir, ".mcp.json"))
+	if err != nil {
+		t.Fatalf("expected .mcp.json to exist, got error: %v", err)
+	}
+	if !contains(string(data), "github-tools") {
+		t.Errorf("expected .mcp.json to contain 'github-tools'")
+	}
+}
+
+func TestFindMCPServerByName(t *testing.T) {
+	servers := []plugin.MCPServer{
+		{Name: "server1", Type: plugin.MCPServerTypeHTTP, URL: "http://example.com"},
+		{Name: "server2", Type: plugin.MCPServerTypeStdio, Command: "node"},
+	}
+
+	// Test found
+	server, found := findMCPServerByName(servers, "server1")
+	if !found {
+		t.Error("expected to find server1")
+	}
+	if server.Name != "server1" {
+		t.Errorf("expected name 'server1', got '%s'", server.Name)
+	}
+
+	// Test not found
+	_, found = findMCPServerByName(servers, "nonexistent")
+	if found {
+		t.Error("expected not to find nonexistent server")
+	}
+}
+
+func TestFindMCPServerByName_Empty(t *testing.T) {
+	servers := []plugin.MCPServer{}
+
+	_, found := findMCPServerByName(servers, "anything")
+	if found {
+		t.Error("expected not to find anything in empty list")
 	}
 }

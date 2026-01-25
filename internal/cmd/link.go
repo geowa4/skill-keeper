@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/geowa4/skill-keeper/internal/bundle"
 	"github.com/geowa4/skill-keeper/internal/config"
+	"github.com/geowa4/skill-keeper/internal/mcp"
 	"github.com/geowa4/skill-keeper/internal/output"
 	"github.com/geowa4/skill-keeper/internal/plugin"
 	"github.com/geowa4/skill-keeper/internal/symlink"
@@ -21,6 +22,7 @@ var linkCmd = &cobra.Command{
 	Long:  "Create symlinks to skills in the link directory. When run interactively without flags, displays a tree selection UI.",
 	Example: `  skill-keeper link
   skill-keeper link --skill pdf --skill custom-skill --command review
+  skill-keeper link --mcp github-tools --mcp slack-bot
   skill-keeper link --bundle my-bundle --bundle another-bundle
   skill-keeper link --target-dir ./my-project/.claude
   skill-keeper link --dry-run`,
@@ -32,6 +34,7 @@ func init() {
 	linkCmd.Flags().Bool("dry-run", false, "Show what would be linked without creating symlinks")
 	linkCmd.Flags().StringSlice("skill", nil, "Link specific skill(s) by name (can be repeated)")
 	linkCmd.Flags().StringSlice("command", nil, "Link specific command(s) by name (can be repeated)")
+	linkCmd.Flags().StringSlice("mcp", nil, "Link MCP server(s) by name to .mcp.json (can be repeated)")
 	linkCmd.Flags().StringSlice("bundle", nil, "Link all skills/commands from bundle(s) (can be repeated)")
 	linkCmd.Flags().String("plugin", "", "Link all skills and commands from a plugin")
 	linkCmd.Flags().String("repo", "", "Disambiguate by specifying repository")
@@ -51,13 +54,20 @@ func runLinkInteractive(cmd *cobra.Command, args []string) error {
 	// Check for non-interactive flag usage
 	skillNames, _ := cmd.Flags().GetStringSlice("skill")
 	commandNames, _ := cmd.Flags().GetStringSlice("command")
+	mcpNames, _ := cmd.Flags().GetStringSlice("mcp")
 	bundleNames, _ := cmd.Flags().GetStringSlice("bundle")
 	pluginName, _ := cmd.Flags().GetString("plugin")
 	repoFilter, _ := cmd.Flags().GetString("repo")
 
+	// Determine target directory for .mcp.json
+	mcpTargetDir := "."
+	if targetDir, _ := cmd.Flags().GetString("target-dir"); targetDir != "" {
+		mcpTargetDir = filepath.Dir(targetDir)
+	}
+
 	// If any non-interactive flags are provided, handle them
-	if len(skillNames) > 0 || len(commandNames) > 0 || len(bundleNames) > 0 || pluginName != "" {
-		return runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, skillNames, commandNames, bundleNames, pluginName, repoFilter, dryRun)
+	if len(skillNames) > 0 || len(commandNames) > 0 || len(mcpNames) > 0 || len(bundleNames) > 0 || pluginName != "" {
+		return runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, skillNames, commandNames, mcpNames, bundleNames, pluginName, repoFilter, dryRun)
 	}
 
 	// Otherwise, require interactive mode
@@ -142,19 +152,20 @@ func runLinkInteractive(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir string, skillNames, commandNames, bundleNames []string, pluginName, repoFilter string, dryRun bool) error {
+func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir string, skillNames, commandNames, mcpNames, bundleNames []string, pluginName, repoFilter string, dryRun bool) error {
 	bundlesDir := config.BundlesDir()
 
 	repos, err := plugin.DiscoverSkills(pluginsDir)
 	if err != nil {
 		return err
 	}
-	if len(repos) == 0 && len(bundleNames) == 0 {
+	if len(repos) == 0 && len(bundleNames) == 0 && len(mcpNames) == 0 {
 		return fmt.Errorf("no repositories found in %s; run 'skill-keeper clone <url>' first", pluginsDir)
 	}
 
 	var skillsToLink []plugin.Skill
 	var commandsToLink []plugin.Command
+	var mcpServersToLink []plugin.MCPServer
 
 	// Track bundle-resolved paths separately (they use full paths, not plugin.Skill/Command)
 	var bundleSkillPaths []string
@@ -263,11 +274,36 @@ func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir string, skillNam
 		}
 	}
 
+	// Handle --mcp flags
+	if len(mcpNames) > 0 {
+		// Load all MCP servers from plugins and user config
+		allServers, conflicts, err := mcp.LoadAllServers(pluginsDir)
+		if err != nil {
+			return fmt.Errorf("loading MCP servers: %w", err)
+		}
+
+		// Print any conflicts as warnings (non-fatal)
+		for _, c := range conflicts {
+			fmt.Printf("Warning: MCP server '%s' from %s overrides %s\n",
+				c.Name, c.NewServer.Source, c.OldServer.Source)
+		}
+
+		// Resolve each requested MCP server name
+		for _, mcpName := range mcpNames {
+			server, found := findMCPServerByName(allServers, mcpName)
+			if !found {
+				return fmt.Errorf("MCP server '%s' not found", mcpName)
+			}
+			mcpServersToLink = append(mcpServersToLink, server)
+		}
+	}
+
 	// Validate we have something to link
 	totalSkills := len(skillsToLink) + len(bundleSkillPaths)
 	totalCommands := len(commandsToLink) + len(bundleCommandPaths)
-	if totalSkills == 0 && totalCommands == 0 {
-		return fmt.Errorf("no skills or commands specified to link")
+	totalMCPServers := len(mcpServersToLink)
+	if totalSkills == 0 && totalCommands == 0 && totalMCPServers == 0 {
+		return fmt.Errorf("no skills, commands, or MCP servers specified to link")
 	}
 
 	// Dry-run output
@@ -294,6 +330,13 @@ func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir string, skillNam
 			fmt.Printf("Would link %d command%s from bundles to %s:\n", len(bundleCommandPaths), pluralS(len(bundleCommandPaths)), commandsLinkDir)
 			for i, path := range bundleCommandPaths {
 				fmt.Printf("  %s -> %s\n", bundleCommandNames[i], path)
+			}
+		}
+		if len(mcpServersToLink) > 0 {
+			mcpPath := filepath.Join(mcpTargetDir, ".mcp.json")
+			fmt.Printf("Would link %d MCP server%s to %s:\n", len(mcpServersToLink), pluralS(len(mcpServersToLink)), mcpPath)
+			for _, s := range mcpServersToLink {
+				fmt.Printf("  %s (%s from %s)\n", s.Name, s.Type, s.Source)
 			}
 		}
 		return nil
@@ -329,6 +372,17 @@ func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir string, skillNam
 		if err := symlink.Create(linkPath, path); err != nil {
 			return fmt.Errorf("linking command %s: %w", bundleCommandNames[i], err)
 		}
+	}
+
+	// Link MCP servers to .mcp.json
+	var mcpConflicts []mcp.Conflict
+	if len(mcpServersToLink) > 0 {
+		mcpPath := filepath.Join(mcpTargetDir, ".mcp.json")
+		conflicts, err := mcp.MergeInto(mcpPath, mcpServersToLink)
+		if err != nil {
+			return fmt.Errorf("linking MCP servers: %w", err)
+		}
+		mcpConflicts = conflicts
 	}
 
 	// Print success messages
@@ -371,6 +425,24 @@ func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir string, skillNam
 		} else {
 			for _, name := range allCommandNames {
 				fmt.Println(name)
+			}
+		}
+	}
+
+	if len(mcpServersToLink) > 0 {
+		mcpPath := filepath.Join(mcpTargetDir, ".mcp.json")
+		// Print conflict warnings
+		for _, c := range mcpConflicts {
+			fmt.Printf("Warning: MCP server '%s' overwrote existing config in .mcp.json\n", c.Name)
+		}
+		if output.IsInteractive() {
+			fmt.Printf("Linked %d MCP server%s to %s:\n", len(mcpServersToLink), pluralS(len(mcpServersToLink)), mcpPath)
+			for _, s := range mcpServersToLink {
+				fmt.Printf("  %s (%s from %s)\n", s.Name, s.Type, s.Source)
+			}
+		} else {
+			for _, s := range mcpServersToLink {
+				fmt.Println(s.Name)
 			}
 		}
 	}
@@ -519,4 +591,14 @@ func pluralS(n int) string {
 		return ""
 	}
 	return "s"
+}
+
+// findMCPServerByName searches for an MCP server by name in the given slice.
+func findMCPServerByName(servers []plugin.MCPServer, name string) (plugin.MCPServer, bool) {
+	for _, s := range servers {
+		if s.Name == name {
+			return s, true
+		}
+	}
+	return plugin.MCPServer{}, false
 }
