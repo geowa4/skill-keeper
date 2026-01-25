@@ -204,3 +204,148 @@ func TestSkillName(t *testing.T) {
 		}
 	}
 }
+
+func TestResolveCommandPaths(t *testing.T) {
+	b := Bundle{
+		Commands: []string{
+			"anthropics-skills/commands/review.md",
+			"my-repo/commands/custom.md",
+		},
+	}
+
+	paths := ResolveCommandPaths(b, "/home/user/.local/share/skill-keeper/plugins")
+
+	if len(paths) != 2 {
+		t.Fatalf("paths count = %d, want 2", len(paths))
+	}
+	expected0 := "/home/user/.local/share/skill-keeper/plugins/anthropics-skills/commands/review.md"
+	if paths[0] != expected0 {
+		t.Errorf("paths[0] = %q, want %q", paths[0], expected0)
+	}
+	expected1 := "/home/user/.local/share/skill-keeper/plugins/my-repo/commands/custom.md"
+	if paths[1] != expected1 {
+		t.Errorf("paths[1] = %q, want %q", paths[1], expected1)
+	}
+}
+
+func TestCommandName(t *testing.T) {
+	tests := []struct {
+		ref  string
+		want string
+	}{
+		{"anthropics-skills/commands/review.md", "review"},
+		{"repo/commands/my-command.md", "my-command"},
+		{"simple.md", "simple"},
+	}
+
+	for _, tt := range tests {
+		got := CommandName(tt.ref)
+		if got != tt.want {
+			t.Errorf("CommandName(%q) = %q, want %q", tt.ref, got, tt.want)
+		}
+	}
+}
+
+func TestLoadBundleWithCommands(t *testing.T) {
+	dir := t.TempDir()
+	content := `name: full-bundle
+description: A bundle with skills and commands
+skills:
+  - repo-one/skills/skill-a
+commands:
+  - repo-one/commands/cmd-a.md
+  - repo-two/commands/cmd-b.md
+`
+	if err := os.WriteFile(filepath.Join(dir, "full-bundle.yaml"), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	b, err := Load(dir, "full-bundle")
+	if err != nil {
+		t.Fatalf("Load() error: %v", err)
+	}
+
+	if b.Name != "full-bundle" {
+		t.Errorf("Name = %q, want %q", b.Name, "full-bundle")
+	}
+	if len(b.Skills) != 1 {
+		t.Fatalf("Skills count = %d, want 1", len(b.Skills))
+	}
+	if len(b.Commands) != 2 {
+		t.Fatalf("Commands count = %d, want 2", len(b.Commands))
+	}
+	if b.Commands[0] != "repo-one/commands/cmd-a.md" {
+		t.Errorf("Commands[0] = %q, want %q", b.Commands[0], "repo-one/commands/cmd-a.md")
+	}
+	if b.Commands[1] != "repo-two/commands/cmd-b.md" {
+		t.Errorf("Commands[1] = %q, want %q", b.Commands[1], "repo-two/commands/cmd-b.md")
+	}
+}
+
+func TestSaveBundleWithCommands(t *testing.T) {
+	dir := t.TempDir()
+	b := Bundle{
+		Name:        "mixed-bundle",
+		Description: "A bundle with both skills and commands",
+		Skills:      []string{"repo/skills/a"},
+		Commands:    []string{"repo/commands/x.md", "repo/commands/y.md"},
+	}
+
+	if err := Save(dir, b); err != nil {
+		t.Fatalf("Save() error: %v", err)
+	}
+
+	// Verify we can load it back with commands intact
+	loaded, err := Load(dir, "mixed-bundle")
+	if err != nil {
+		t.Fatalf("Load() after Save() error: %v", err)
+	}
+	if len(loaded.Skills) != 1 {
+		t.Fatalf("Skills count = %d, want 1", len(loaded.Skills))
+	}
+	if len(loaded.Commands) != 2 {
+		t.Fatalf("Commands count = %d, want 2", len(loaded.Commands))
+	}
+	if loaded.Commands[0] != "repo/commands/x.md" {
+		t.Errorf("Commands[0] = %q, want %q", loaded.Commands[0], "repo/commands/x.md")
+	}
+}
+
+func TestSaveBundleOmitsEmptyCommands(t *testing.T) {
+	dir := t.TempDir()
+	b := Bundle{
+		Name:        "skills-only",
+		Description: "A bundle with only skills",
+		Skills:      []string{"repo/skills/a"},
+		Commands:    []string{}, // Empty commands should be omitted in YAML
+	}
+
+	if err := Save(dir, b); err != nil {
+		t.Fatalf("Save() error: %v", err)
+	}
+
+	// Read raw file content to verify commands field is omitted
+	data, err := os.ReadFile(filepath.Join(dir, "skills-only.yaml"))
+	if err != nil {
+		t.Fatalf("reading file: %v", err)
+	}
+
+	content := string(data)
+	// The omitempty tag should prevent "commands: []" from appearing
+	if containsStr(content, "commands:") {
+		t.Error("expected commands field to be omitted when empty, but found it in YAML")
+	}
+}
+
+func containsStr(s, substr string) bool {
+	return len(s) >= len(substr) && contains(s, substr)
+}
+
+func contains(s, substr string) bool {
+	for i := 0; i <= len(s)-len(substr); i++ {
+		if s[i:i+len(substr)] == substr {
+			return true
+		}
+	}
+	return false
+}
