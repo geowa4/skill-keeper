@@ -2,9 +2,11 @@ package cmd
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/geowa4/skill-keeper/internal/bundle"
 	"github.com/geowa4/skill-keeper/internal/config"
 	"github.com/geowa4/skill-keeper/internal/output"
 	"github.com/geowa4/skill-keeper/internal/plugin"
@@ -16,8 +18,10 @@ import (
 var linkCmd = &cobra.Command{
 	Use:   "link",
 	Short: "Link skills to project directory",
-	Long:  "Create symlinks to skills in the link directory. When run interactively without a subcommand, displays a tree selection UI.",
+	Long:  "Create symlinks to skills in the link directory. When run interactively without flags, displays a tree selection UI.",
 	Example: `  skill-keeper link
+  skill-keeper link --skill pdf --skill custom-skill --command review
+  skill-keeper link --bundle my-bundle --bundle another-bundle
   skill-keeper link --dir ./my-project/.claude/skills
   skill-keeper link --dry-run`,
 	RunE: runLinkInteractive,
@@ -27,8 +31,9 @@ func init() {
 	linkCmd.Flags().String("dir", "", "Override link directory")
 	linkCmd.Flags().String("commands-dir", "", "Override commands link directory")
 	linkCmd.Flags().Bool("dry-run", false, "Show what would be linked without creating symlinks")
-	linkCmd.Flags().StringSlice("skill", nil, "Link specific skill(s) by name")
-	linkCmd.Flags().StringSlice("command", nil, "Link specific command(s) by name")
+	linkCmd.Flags().StringSlice("skill", nil, "Link specific skill(s) by name (can be repeated)")
+	linkCmd.Flags().StringSlice("command", nil, "Link specific command(s) by name (can be repeated)")
+	linkCmd.Flags().StringSlice("bundle", nil, "Link all skills/commands from bundle(s) (can be repeated)")
 	linkCmd.Flags().String("plugin", "", "Link all skills and commands from a plugin")
 	linkCmd.Flags().String("repo", "", "Disambiguate by specifying repository")
 	rootCmd.AddCommand(linkCmd)
@@ -49,17 +54,18 @@ func runLinkInteractive(cmd *cobra.Command, args []string) error {
 	// Check for non-interactive flag usage
 	skillNames, _ := cmd.Flags().GetStringSlice("skill")
 	commandNames, _ := cmd.Flags().GetStringSlice("command")
+	bundleNames, _ := cmd.Flags().GetStringSlice("bundle")
 	pluginName, _ := cmd.Flags().GetString("plugin")
 	repoFilter, _ := cmd.Flags().GetString("repo")
 
 	// If any non-interactive flags are provided, handle them
-	if len(skillNames) > 0 || len(commandNames) > 0 || pluginName != "" {
-		return runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, skillNames, commandNames, pluginName, repoFilter, dryRun)
+	if len(skillNames) > 0 || len(commandNames) > 0 || len(bundleNames) > 0 || pluginName != "" {
+		return runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, skillNames, commandNames, bundleNames, pluginName, repoFilter, dryRun)
 	}
 
 	// Otherwise, require interactive mode
 	if !output.IsInteractive() {
-		return fmt.Errorf("interactive mode required; use 'skill-keeper link skill <name>' or 'skill-keeper link bundle <name>' for non-interactive usage")
+		return fmt.Errorf("interactive mode required; use --skill, --command, or --bundle flags for non-interactive usage")
 	}
 
 	repos, err := plugin.DiscoverSkills(pluginsDir)
@@ -139,17 +145,57 @@ func runLinkInteractive(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir string, skillNames, commandNames []string, pluginName, repoFilter string, dryRun bool) error {
+func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir string, skillNames, commandNames, bundleNames []string, pluginName, repoFilter string, dryRun bool) error {
+	bundlesDir := config.BundlesDir()
+
 	repos, err := plugin.DiscoverSkills(pluginsDir)
 	if err != nil {
 		return err
 	}
-	if len(repos) == 0 {
+	if len(repos) == 0 && len(bundleNames) == 0 {
 		return fmt.Errorf("no repositories found in %s; run 'skill-keeper clone <url>' first", pluginsDir)
 	}
 
 	var skillsToLink []plugin.Skill
 	var commandsToLink []plugin.Command
+
+	// Track bundle-resolved paths separately (they use full paths, not plugin.Skill/Command)
+	var bundleSkillPaths []string
+	var bundleSkillNames []string
+	var bundleCommandPaths []string
+	var bundleCommandNames []string
+
+	// Handle --bundle flags
+	for _, bundleName := range bundleNames {
+		b, err := bundle.Load(bundlesDir, bundleName)
+		if err != nil {
+			return fmt.Errorf("bundle '%s' not found", bundleName)
+		}
+
+		if len(b.Skills) == 0 && len(b.Commands) == 0 {
+			return fmt.Errorf("bundle '%s' has no skills or commands defined", bundleName)
+		}
+
+		// Verify all skills exist before linking any
+		skillPaths := bundle.ResolveSkillPaths(b, pluginsDir)
+		for i, path := range skillPaths {
+			if _, err := os.Stat(path); os.IsNotExist(err) {
+				return fmt.Errorf("skill path not found: %s (from bundle reference '%s')", path, b.Skills[i])
+			}
+			bundleSkillPaths = append(bundleSkillPaths, path)
+			bundleSkillNames = append(bundleSkillNames, bundle.SkillName(b.Skills[i]))
+		}
+
+		// Verify all commands exist before linking any
+		commandPaths := bundle.ResolveCommandPaths(b, pluginsDir)
+		for i, path := range commandPaths {
+			if _, err := os.Stat(path); os.IsNotExist(err) {
+				return fmt.Errorf("command path not found: %s (from bundle reference '%s')", path, b.Commands[i])
+			}
+			bundleCommandPaths = append(bundleCommandPaths, path)
+			bundleCommandNames = append(bundleCommandNames, bundle.CommandName(b.Commands[i]))
+		}
+	}
 
 	// Handle --plugin flag
 	if pluginName != "" {
@@ -221,7 +267,9 @@ func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir string, skillNam
 	}
 
 	// Validate we have something to link
-	if len(skillsToLink) == 0 && len(commandsToLink) == 0 {
+	totalSkills := len(skillsToLink) + len(bundleSkillPaths)
+	totalCommands := len(commandsToLink) + len(bundleCommandPaths)
+	if totalSkills == 0 && totalCommands == 0 {
 		return fmt.Errorf("no skills or commands specified to link")
 	}
 
@@ -233,10 +281,22 @@ func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir string, skillNam
 				fmt.Printf("  %s -> %s\n", s.Name, s.Path)
 			}
 		}
+		if len(bundleSkillPaths) > 0 {
+			fmt.Printf("Would link %d skill%s from bundles to %s:\n", len(bundleSkillPaths), pluralS(len(bundleSkillPaths)), linkDir)
+			for i, path := range bundleSkillPaths {
+				fmt.Printf("  %s -> %s\n", bundleSkillNames[i], path)
+			}
+		}
 		if len(commandsToLink) > 0 {
 			fmt.Printf("Would link %d command%s to %s:\n", len(commandsToLink), pluralS(len(commandsToLink)), commandsLinkDir)
 			for _, c := range commandsToLink {
 				fmt.Printf("  %s -> %s\n", c.Name, c.Path)
+			}
+		}
+		if len(bundleCommandPaths) > 0 {
+			fmt.Printf("Would link %d command%s from bundles to %s:\n", len(bundleCommandPaths), pluralS(len(bundleCommandPaths)), commandsLinkDir)
+			for i, path := range bundleCommandPaths {
+				fmt.Printf("  %s -> %s\n", bundleCommandNames[i], path)
 			}
 		}
 		return nil
@@ -250,6 +310,14 @@ func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir string, skillNam
 		}
 	}
 
+	// Link bundle skills
+	for i, path := range bundleSkillPaths {
+		linkPath := filepath.Join(linkDir, bundleSkillNames[i])
+		if err := symlink.Create(linkPath, path); err != nil {
+			return fmt.Errorf("linking skill %s: %w", bundleSkillNames[i], err)
+		}
+	}
+
 	// Actually link commands
 	for _, c := range commandsToLink {
 		linkPath := filepath.Join(commandsLinkDir, c.Name+".md")
@@ -258,33 +326,84 @@ func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir string, skillNam
 		}
 	}
 
+	// Link bundle commands
+	for i, path := range bundleCommandPaths {
+		linkPath := filepath.Join(commandsLinkDir, bundleCommandNames[i]+".md")
+		if err := symlink.Create(linkPath, path); err != nil {
+			return fmt.Errorf("linking command %s: %w", bundleCommandNames[i], err)
+		}
+	}
+
 	// Print success messages
-	if len(skillsToLink) > 0 {
+	allSkillNames := make([]string, 0, totalSkills)
+	allSkillPaths := make([]string, 0, totalSkills)
+	for _, s := range skillsToLink {
+		allSkillNames = append(allSkillNames, s.Name)
+		allSkillPaths = append(allSkillPaths, s.Path)
+	}
+	allSkillNames = append(allSkillNames, bundleSkillNames...)
+	allSkillPaths = append(allSkillPaths, bundleSkillPaths...)
+
+	allCommandNames := make([]string, 0, totalCommands)
+	allCommandPaths := make([]string, 0, totalCommands)
+	for _, c := range commandsToLink {
+		allCommandNames = append(allCommandNames, c.Name)
+		allCommandPaths = append(allCommandPaths, c.Path)
+	}
+	allCommandNames = append(allCommandNames, bundleCommandNames...)
+	allCommandPaths = append(allCommandPaths, bundleCommandPaths...)
+
+	if len(allSkillNames) > 0 {
 		if output.IsInteractive() {
-			fmt.Printf("Linked %d skill%s to %s/:\n", len(skillsToLink), pluralS(len(skillsToLink)), linkDir)
-			for _, s := range skillsToLink {
-				fmt.Printf("  %s -> %s\n", s.Name, s.Path)
+			fmt.Printf("Linked %d skill%s to %s/:\n", len(allSkillNames), pluralS(len(allSkillNames)), linkDir)
+			for i, name := range allSkillNames {
+				fmt.Printf("  %s -> %s\n", name, allSkillPaths[i])
 			}
 		} else {
-			for _, s := range skillsToLink {
-				fmt.Println(s.Name)
+			for _, name := range allSkillNames {
+				fmt.Println(name)
 			}
 		}
 	}
-	if len(commandsToLink) > 0 {
+	if len(allCommandNames) > 0 {
 		if output.IsInteractive() {
-			fmt.Printf("Linked %d command%s to %s/:\n", len(commandsToLink), pluralS(len(commandsToLink)), commandsLinkDir)
-			for _, c := range commandsToLink {
-				fmt.Printf("  %s -> %s\n", c.Name, c.Path)
+			fmt.Printf("Linked %d command%s to %s/:\n", len(allCommandNames), pluralS(len(allCommandNames)), commandsLinkDir)
+			for i, name := range allCommandNames {
+				fmt.Printf("  %s -> %s\n", name, allCommandPaths[i])
 			}
 		} else {
-			for _, c := range commandsToLink {
-				fmt.Println(c.Name)
+			for _, name := range allCommandNames {
+				fmt.Println(name)
 			}
 		}
 	}
 
 	return nil
+}
+
+func findSkillMatches(repos []plugin.Repository, skillName, repoFilter string) []plugin.Skill {
+	var matches []plugin.Skill
+	for _, repo := range repos {
+		if repoFilter != "" && repo.Name != repoFilter {
+			continue
+		}
+		skills := plugin.ResolveSkills(repo)
+		for _, s := range skills {
+			if s.Name == skillName {
+				matches = append(matches, s)
+			}
+		}
+	}
+	return matches
+}
+
+func ambiguousSkillError(skillName string, matches []plugin.Skill) error {
+	msg := fmt.Sprintf("Multiple skills named '%s' found:", skillName)
+	for _, m := range matches {
+		msg += fmt.Sprintf("\n  - %s/%s", m.RepoName, filepath.Base(filepath.Dir(m.Path))+"/"+m.Name)
+	}
+	msg += "\nUse --repo to specify which repository."
+	return fmt.Errorf("%s", msg)
 }
 
 func findCommandMatches(repos []plugin.Repository, commandName, repoFilter string) []plugin.Command {

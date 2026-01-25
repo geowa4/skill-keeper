@@ -159,13 +159,14 @@ func TestIntegration_InitListLinkSkill(t *testing.T) {
 
 	// Step 4: Link a specific skill
 	linkDir := filepath.Join(t.TempDir(), ".claude", "skills")
+	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
 	matches := findSkillMatches(repos, "pdf", "")
 	if len(matches) != 1 {
 		t.Fatalf("expected 1 match for 'pdf', got %d", len(matches))
 	}
 
-	if err := linkSingleSkill(matches[0], linkDir); err != nil {
-		t.Fatalf("linkSingleSkill() error: %v", err)
+	if err := runLinkNonInteractive(pluginsDir, linkDir, commandsDir, []string{"pdf"}, nil, nil, "", "", false); err != nil {
+		t.Fatalf("runLinkNonInteractive() error: %v", err)
 	}
 
 	// Verify symlink was created
@@ -627,14 +628,15 @@ func TestIntegration_LinkCommand(t *testing.T) {
 	}
 
 	// Find and link a command
+	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
 	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
 	matches := findCommandMatches(repos, "review", "")
 	if len(matches) != 1 {
 		t.Fatalf("expected 1 match for 'review', got %d", len(matches))
 	}
 
-	if err := linkSingleCommand(matches[0], commandsDir); err != nil {
-		t.Fatalf("linkSingleCommand() error: %v", err)
+	if err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, nil, []string{"review"}, nil, "", "", false); err != nil {
+		t.Fatalf("runLinkNonInteractive() error: %v", err)
 	}
 
 	// Verify symlink was created with .md extension

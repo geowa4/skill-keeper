@@ -145,36 +145,52 @@ func listTree(repos []plugin.Repository) error {
 
 			skills := resolvePluginSkills(repo, p)
 			commands := resolvePluginCommands(repo, p)
-			totalItems := len(skills) + len(commands)
-			itemIndex := 0
 
-			// Display skills
-			for _, s := range skills {
-				itemIndex++
-				isLastItem := itemIndex == totalItems
-				itemPrefix := "├── "
-				if isLastItem {
-					itemPrefix = "└── "
+			hasSkills := len(skills) > 0
+			hasCommands := len(commands) > 0
+
+			// Display Skills sub-tree
+			if hasSkills {
+				isLastCategory := !hasCommands
+				categoryPrefix := "├── "
+				categoryChildPrefix := "│   "
+				if isLastCategory {
+					categoryPrefix = "└── "
+					categoryChildPrefix = "    "
 				}
-				if s.Description != "" {
-					fmt.Printf("%s%s%s - %s\n", childPrefix, itemPrefix, s.Name, s.Description)
-				} else {
-					fmt.Printf("%s%s%s\n", childPrefix, itemPrefix, s.Name)
+				fmt.Printf("%s%sSkills\n", childPrefix, categoryPrefix)
+
+				for si, s := range skills {
+					isLastSkill := si == len(skills)-1
+					itemPrefix := "├── "
+					if isLastSkill {
+						itemPrefix = "└── "
+					}
+					if s.Description != "" {
+						fmt.Printf("%s%s%s%s - %s\n", childPrefix, categoryChildPrefix, itemPrefix, s.Name, s.Description)
+					} else {
+						fmt.Printf("%s%s%s%s\n", childPrefix, categoryChildPrefix, itemPrefix, s.Name)
+					}
 				}
 			}
 
-			// Display commands with [cmd] indicator
-			for _, c := range commands {
-				itemIndex++
-				isLastItem := itemIndex == totalItems
-				itemPrefix := "├── "
-				if isLastItem {
-					itemPrefix = "└── "
-				}
-				if c.Description != "" {
-					fmt.Printf("%s%s[cmd] %s - %s\n", childPrefix, itemPrefix, c.Name, c.Description)
-				} else {
-					fmt.Printf("%s%s[cmd] %s\n", childPrefix, itemPrefix, c.Name)
+			// Display Commands sub-tree
+			if hasCommands {
+				categoryPrefix := "└── "
+				categoryChildPrefix := "    "
+				fmt.Printf("%s%sCommands\n", childPrefix, categoryPrefix)
+
+				for ci, c := range commands {
+					isLastCommand := ci == len(commands)-1
+					itemPrefix := "├── "
+					if isLastCommand {
+						itemPrefix = "└── "
+					}
+					if c.Description != "" {
+						fmt.Printf("%s%s%s%s - %s\n", childPrefix, categoryChildPrefix, itemPrefix, c.Name, c.Description)
+					} else {
+						fmt.Printf("%s%s%s%s\n", childPrefix, categoryChildPrefix, itemPrefix, c.Name)
+					}
 				}
 			}
 		}

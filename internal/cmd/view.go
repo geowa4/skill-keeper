@@ -155,7 +155,13 @@ func displayWithPager(content string) error {
 		pager = "less"
 	}
 
-	pagerCmd := exec.Command(pager)
+	var pagerCmd *exec.Cmd
+	// Add -R flag for less to interpret ANSI escape codes
+	if pager == "less" {
+		pagerCmd = exec.Command(pager, "-R")
+	} else {
+		pagerCmd = exec.Command(pager)
+	}
 	pagerCmd.Stdin = strings.NewReader(content)
 	pagerCmd.Stdout = os.Stdout
 	pagerCmd.Stderr = os.Stderr

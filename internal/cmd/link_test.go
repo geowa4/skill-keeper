@@ -200,7 +200,7 @@ func TestRunLinkNonInteractive_SingleSkill(t *testing.T) {
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, []string{"pdf"}, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, []string{"pdf"}, nil, nil, "", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -217,7 +217,7 @@ func TestRunLinkNonInteractive_SingleCommand(t *testing.T) {
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, nil, []string{"review"}, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, nil, []string{"review"}, nil, "", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -234,7 +234,7 @@ func TestRunLinkNonInteractive_MultipleSkillsAndCommands(t *testing.T) {
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, []string{"pdf", "docx"}, []string{"review", "test"}, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, []string{"pdf", "docx"}, []string{"review", "test"}, nil, "", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -261,7 +261,7 @@ func TestRunLinkNonInteractive_Plugin(t *testing.T) {
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, nil, nil, "test-plugin", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, nil, nil, nil, "test-plugin", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -288,7 +288,7 @@ func TestRunLinkNonInteractive_PluginNotFound(t *testing.T) {
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, nil, nil, "nonexistent", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, nil, nil, nil, "nonexistent", "", false)
 	if err == nil {
 		t.Fatal("expected error for nonexistent plugin, got nil")
 	}
@@ -302,7 +302,7 @@ func TestRunLinkNonInteractive_SkillNotFound(t *testing.T) {
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, []string{"nonexistent"}, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, []string{"nonexistent"}, nil, nil, "", "", false)
 	if err == nil {
 		t.Fatal("expected error for nonexistent skill, got nil")
 	}
@@ -316,7 +316,7 @@ func TestRunLinkNonInteractive_CommandNotFound(t *testing.T) {
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, nil, []string{"nonexistent"}, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, nil, []string{"nonexistent"}, nil, "", "", false)
 	if err == nil {
 		t.Fatal("expected error for nonexistent command, got nil")
 	}
@@ -330,7 +330,7 @@ func TestRunLinkNonInteractive_DryRun(t *testing.T) {
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, []string{"pdf"}, []string{"review"}, "", "", true)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, []string{"pdf"}, []string{"review"}, nil, "", "", true)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
