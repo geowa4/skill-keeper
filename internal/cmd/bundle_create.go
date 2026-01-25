@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/huh"
 	"github.com/geowa4/skill-keeper/internal/bundle"
 	"github.com/geowa4/skill-keeper/internal/config"
+	"github.com/geowa4/skill-keeper/internal/mcp"
 	"github.com/geowa4/skill-keeper/internal/output"
 	"github.com/geowa4/skill-keeper/internal/plugin"
 	"github.com/geowa4/skill-keeper/internal/tui"
@@ -79,11 +80,18 @@ func runBundleCreate(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	if len(repos) == 0 {
-		return fmt.Errorf("no repositories found in %s; run 'skill-keeper clone <url>' first", pluginsDir)
+
+	// Load all MCP servers (from plugins and user config)
+	allServers, _, err := mcp.LoadAllServers(pluginsDir)
+	if err != nil {
+		return err
 	}
 
-	roots := buildTreeFromRepos(repos)
+	if len(repos) == 0 && len(allServers) == 0 {
+		return fmt.Errorf("no repositories or MCP servers found; run 'skill-keeper clone <url>' or 'skill-keeper mcp add' first")
+	}
+
+	roots := buildTreeFromReposWithMCP(repos, allServers)
 	model := tui.NewTreeModel(roots)
 
 	p := tea.NewProgram(model)
@@ -98,8 +106,8 @@ func runBundleCreate(cmd *cobra.Command, args []string) error {
 	}
 
 	selected := result.SelectedItems()
-	if len(selected.Skills) == 0 && len(selected.Commands) == 0 {
-		fmt.Println("No skills or commands selected. Bundle not created.")
+	if len(selected.Skills) == 0 && len(selected.Commands) == 0 && len(selected.MCPServers) == 0 {
+		fmt.Println("No items selected. Bundle not created.")
 		return nil
 	}
 
@@ -125,11 +133,18 @@ func runBundleCreate(cmd *cobra.Command, args []string) error {
 		commandRefs = append(commandRefs, relPath)
 	}
 
+	// Collect MCP server names
+	var mcpServerNames []string
+	for _, s := range selected.MCPServers {
+		mcpServerNames = append(mcpServerNames, s.Name)
+	}
+
 	b := bundle.Bundle{
 		Name:        name,
 		Description: description,
 		Skills:      skillRefs,
 		Commands:    commandRefs,
+		MCPServers:  mcpServerNames,
 	}
 
 	bundlesDir := config.BundlesDir()
@@ -137,14 +152,27 @@ func runBundleCreate(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("saving bundle: %w", err)
 	}
 
-	totalItems := len(skillRefs) + len(commandRefs)
+	totalItems := len(skillRefs) + len(commandRefs) + len(mcpServerNames)
 	fmt.Printf("Bundle '%s' created with %d item%s", name, totalItems, pluralS(totalItems))
-	if len(skillRefs) > 0 && len(commandRefs) > 0 {
-		fmt.Printf(" (%d skill%s, %d command%s)", len(skillRefs), pluralS(len(skillRefs)), len(commandRefs), pluralS(len(commandRefs)))
-	} else if len(skillRefs) > 0 {
-		fmt.Printf(" (%d skill%s)", len(skillRefs), pluralS(len(skillRefs)))
-	} else if len(commandRefs) > 0 {
-		fmt.Printf(" (%d command%s)", len(commandRefs), pluralS(len(commandRefs)))
+	var breakdown []string
+	if len(skillRefs) > 0 {
+		breakdown = append(breakdown, fmt.Sprintf("%d skill%s", len(skillRefs), pluralS(len(skillRefs))))
+	}
+	if len(commandRefs) > 0 {
+		breakdown = append(breakdown, fmt.Sprintf("%d command%s", len(commandRefs), pluralS(len(commandRefs))))
+	}
+	if len(mcpServerNames) > 0 {
+		breakdown = append(breakdown, fmt.Sprintf("%d MCP server%s", len(mcpServerNames), pluralS(len(mcpServerNames))))
+	}
+	if len(breakdown) > 0 {
+		fmt.Printf(" (")
+		for i, part := range breakdown {
+			if i > 0 {
+				fmt.Printf(", ")
+			}
+			fmt.Printf("%s", part)
+		}
+		fmt.Printf(")")
 	}
 	fmt.Println(".")
 	fmt.Printf("Saved to %s\n", filepath.Join(bundlesDir, name+".yaml"))

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/geowa4/skill-keeper/internal/plugin"
 	"gopkg.in/yaml.v3"
 )
 
@@ -103,4 +104,26 @@ func ResolveCommandPaths(b Bundle, pluginsDir string) []string {
 func CommandName(ref string) string {
 	base := filepath.Base(ref)
 	return strings.TrimSuffix(base, ".md")
+}
+
+// ResolveMCPServers takes a bundle and all available MCP servers and returns
+// the servers that match the bundle's MCPServers names.
+func ResolveMCPServers(b Bundle, allServers []plugin.MCPServer) []plugin.MCPServer {
+	if len(b.MCPServers) == 0 {
+		return nil
+	}
+
+	// Build a lookup map for efficient matching
+	serverMap := make(map[string]plugin.MCPServer)
+	for _, server := range allServers {
+		serverMap[server.Name] = server
+	}
+
+	var result []plugin.MCPServer
+	for _, name := range b.MCPServers {
+		if server, ok := serverMap[name]; ok {
+			result = append(result, server)
+		}
+	}
+	return result
 }

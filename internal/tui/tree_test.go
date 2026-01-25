@@ -422,11 +422,11 @@ func TestTreeModel_View(t *testing.T) {
 		t.Error("expected non-empty view")
 	}
 	// Should contain the title
-	if !containsStr(view, "Select skills to link") {
+	if !containsStr(view, "Select items") {
 		t.Error("expected view to contain title")
 	}
 	// Should show selection count
-	if !containsStr(view, "[0 skills selected]") {
+	if !containsStr(view, "[0 items selected]") {
 		t.Error("expected view to contain selection count")
 	}
 }

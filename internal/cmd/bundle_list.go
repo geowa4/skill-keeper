@@ -62,11 +62,14 @@ func runBundleList(cmd *cobra.Command, args []string) error {
 			if len(b.Commands) > 0 {
 				fmt.Printf("  %d command%s: %s\n", len(b.Commands), pluralS(len(b.Commands)), commandNamesList(b))
 			}
+			if len(b.MCPServers) > 0 {
+				fmt.Printf("  %d mcp server%s: %s\n", len(b.MCPServers), pluralS(len(b.MCPServers)), mcpServerNamesList(b))
+			}
 			fmt.Println()
 		}
 	} else {
 		for _, b := range bundles {
-			fmt.Printf("%s\t%d\t%d\t%s\n", b.Name, len(b.Skills), len(b.Commands), b.Description)
+			fmt.Printf("%s\t%d\t%d\t%d\t%s\n", b.Name, len(b.Skills), len(b.Commands), len(b.MCPServers), b.Description)
 		}
 	}
 
@@ -95,6 +98,17 @@ func commandNamesList(b bundle.Bundle) string {
 	}
 	result := ""
 	for i, name := range names {
+		if i > 0 {
+			result += ", "
+		}
+		result += name
+	}
+	return result
+}
+
+func mcpServerNamesList(b bundle.Bundle) string {
+	result := ""
+	for i, name := range b.MCPServers {
 		if i > 0 {
 			result += ", "
 		}

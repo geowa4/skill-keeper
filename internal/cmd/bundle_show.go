@@ -34,9 +34,22 @@ func runBundleShow(cmd *cobra.Command, args []string) error {
 	fmt.Printf("Bundle: %s\n", b.Name)
 	fmt.Printf("Description: %s\n", b.Description)
 	fmt.Println()
+
 	fmt.Printf("Skills (%d):\n", len(b.Skills))
 	for _, ref := range b.Skills {
 		fmt.Printf("  %s\n", ref)
+	}
+
+	fmt.Println()
+	fmt.Printf("Commands (%d):\n", len(b.Commands))
+	for _, ref := range b.Commands {
+		fmt.Printf("  %s\n", ref)
+	}
+
+	fmt.Println()
+	fmt.Printf("MCP Servers (%d):\n", len(b.MCPServers))
+	for _, name := range b.MCPServers {
+		fmt.Printf("  %s\n", name)
 	}
 
 	return nil
