@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 	"sort"
@@ -19,33 +18,18 @@ var mcpListCmd = &cobra.Command{
 	Short: "List all available MCP servers",
 	Long:  "List all available MCP servers from plugin repositories and user configuration.",
 	Example: `  skill-keeper mcp list
-  skill-keeper mcp list --json
   skill-keeper mcp list --source plugin
   skill-keeper mcp list --source user`,
 	RunE: runMCPList,
 }
 
 func init() {
-	mcpListCmd.Flags().Bool("json", false, "Output as JSON array")
 	mcpListCmd.Flags().String("source", "", "Filter by source (plugin or user)")
 	mcpCmd.AddCommand(mcpListCmd)
 }
 
-// mcpServerJSON is the JSON representation for mcp list output.
-type mcpServerJSON struct {
-	Name    string            `json:"name"`
-	Type    string            `json:"type"`
-	Source  string            `json:"source"`
-	URL     string            `json:"url,omitempty"`
-	Headers map[string]string `json:"headers,omitempty"`
-	Command string            `json:"command,omitempty"`
-	Args    []string          `json:"args,omitempty"`
-	Env     map[string]string `json:"env,omitempty"`
-}
-
 func runMCPList(cmd *cobra.Command, args []string) error {
 	pluginsDir := config.PluginsDir()
-	jsonFlag, _ := cmd.Flags().GetBool("json")
 	sourceFilter, _ := cmd.Flags().GetString("source")
 
 	servers, conflicts, err := mcp.LoadAllServers(pluginsDir)
@@ -71,10 +55,6 @@ func runMCPList(cmd *cobra.Command, args []string) error {
 
 	w := cmd.OutOrStdout()
 
-	if jsonFlag {
-		return mcpListJSON(w, servers)
-	}
-
 	if output.IsInteractive() {
 		return mcpListTree(w, servers)
 	}
@@ -92,36 +72,6 @@ func filterBySource(servers []plugin.MCPServer, sourceFilter string) []plugin.MC
 		}
 	}
 	return filtered
-}
-
-func mcpListJSON(w io.Writer, servers []plugin.MCPServer) error {
-	items := make([]mcpServerJSON, 0, len(servers))
-	for _, s := range servers {
-		item := mcpServerJSON{
-			Name:   s.Name,
-			Type:   string(s.Type),
-			Source: s.Source,
-		}
-		switch s.Type {
-		case plugin.MCPServerTypeHTTP, plugin.MCPServerTypeSSE:
-			item.URL = s.URL
-			item.Headers = s.Headers
-		case plugin.MCPServerTypeStdio:
-			item.Command = s.Command
-			item.Args = s.Args
-		}
-		if len(s.Env) > 0 {
-			item.Env = s.Env
-		}
-		items = append(items, item)
-	}
-
-	data, err := json.MarshalIndent(items, "", "  ")
-	if err != nil {
-		return err
-	}
-	fmt.Fprintln(w, string(data))
-	return nil
 }
 
 func mcpListTree(w io.Writer, servers []plugin.MCPServer) error {

@@ -88,3 +88,78 @@ func inferUserServerType(s userMCPServerYAML) plugin.MCPServerType {
 	// Default to stdio if neither is set
 	return plugin.MCPServerTypeStdio
 }
+
+// AddUserMCPServer adds or updates a single MCP server in the user config.
+// Returns true if a server was replaced.
+func AddUserMCPServer(server plugin.MCPServer) (replaced bool, err error) {
+	return AddUserMCPServerTo(UserMCPServersPath(), server)
+}
+
+// AddUserMCPServerTo adds or updates a single MCP server at a specific path (for testing).
+// Returns true if a server was replaced.
+func AddUserMCPServerTo(path string, server plugin.MCPServer) (replaced bool, err error) {
+	// Load existing servers
+	existingServers, err := LoadUserMCPServersFrom(path)
+	if err != nil {
+		return false, err
+	}
+
+	// Check if server name exists
+	for _, s := range existingServers {
+		if s.Name == server.Name {
+			replaced = true
+			break
+		}
+	}
+
+	// Build the map structure
+	serversMap := make(map[string]userMCPServerYAML)
+	for _, s := range existingServers {
+		if s.Name == server.Name {
+			continue // Skip the old one, we'll add the new one
+		}
+		serversMap[s.Name] = serverToYAML(s)
+	}
+
+	// Add the new/updated server
+	serversMap[server.Name] = serverToYAML(server)
+
+	// Create directory if needed
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return false, fmt.Errorf("creating config directory: %w", err)
+	}
+
+	// Marshal to YAML and write file
+	file := userMCPServersFile{MCPServers: serversMap}
+	data, err := yaml.Marshal(&file)
+	if err != nil {
+		return false, fmt.Errorf("marshaling mcp-servers.yaml: %w", err)
+	}
+
+	if err := os.WriteFile(path, data, 0644); err != nil {
+		return false, fmt.Errorf("writing mcp-servers.yaml: %w", err)
+	}
+
+	return replaced, nil
+}
+
+// serverToYAML converts an MCPServer to the YAML structure.
+func serverToYAML(s plugin.MCPServer) userMCPServerYAML {
+	y := userMCPServerYAML{
+		Env: s.Env,
+	}
+
+	switch s.Type {
+	case plugin.MCPServerTypeHTTP, plugin.MCPServerTypeSSE:
+		y.Type = string(s.Type)
+		y.URL = s.URL
+		y.Headers = s.Headers
+	case plugin.MCPServerTypeStdio:
+		// Omit type for stdio (it's the default)
+		y.Command = s.Command
+		y.Args = s.Args
+	}
+
+	return y
+}

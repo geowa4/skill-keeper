@@ -328,3 +328,247 @@ func TestUserMCPServersPath(t *testing.T) {
 		t.Errorf("expected path '%s', got: %s", expected, path)
 	}
 }
+
+func TestAddUserMCPServerTo_NewServer(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "mcp-servers.yaml")
+
+	server := plugin.MCPServer{
+		Name:    "test-server",
+		Type:    plugin.MCPServerTypeStdio,
+		Command: "npx",
+		Args:    []string{"-y", "test-package"},
+		Env:     map[string]string{"TEST_VAR": "value"},
+		Source:  "user",
+	}
+
+	replaced, err := AddUserMCPServerTo(path, server)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if replaced {
+		t.Error("expected replaced=false for new server")
+	}
+
+	// Verify the server was saved
+	servers, err := LoadUserMCPServersFrom(path)
+	if err != nil {
+		t.Fatalf("error loading servers: %v", err)
+	}
+	if len(servers) != 1 {
+		t.Fatalf("expected 1 server, got: %d", len(servers))
+	}
+
+	s := servers[0]
+	if s.Name != "test-server" {
+		t.Errorf("expected name 'test-server', got: %s", s.Name)
+	}
+	if s.Command != "npx" {
+		t.Errorf("expected command 'npx', got: %s", s.Command)
+	}
+	if len(s.Args) != 2 || s.Args[0] != "-y" || s.Args[1] != "test-package" {
+		t.Errorf("expected args ['-y', 'test-package'], got: %v", s.Args)
+	}
+	if s.Env["TEST_VAR"] != "value" {
+		t.Errorf("expected TEST_VAR='value', got: %s", s.Env["TEST_VAR"])
+	}
+}
+
+func TestAddUserMCPServerTo_ReplaceServer(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "mcp-servers.yaml")
+
+	// Add initial server
+	initial := plugin.MCPServer{
+		Name:    "test-server",
+		Type:    plugin.MCPServerTypeStdio,
+		Command: "old-command",
+		Source:  "user",
+	}
+	_, err := AddUserMCPServerTo(path, initial)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	// Replace with updated server
+	updated := plugin.MCPServer{
+		Name:    "test-server",
+		Type:    plugin.MCPServerTypeStdio,
+		Command: "new-command",
+		Args:    []string{"--flag"},
+		Source:  "user",
+	}
+	replaced, err := AddUserMCPServerTo(path, updated)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !replaced {
+		t.Error("expected replaced=true for existing server")
+	}
+
+	// Verify the server was updated
+	servers, err := LoadUserMCPServersFrom(path)
+	if err != nil {
+		t.Fatalf("error loading servers: %v", err)
+	}
+	if len(servers) != 1 {
+		t.Fatalf("expected 1 server, got: %d", len(servers))
+	}
+
+	s := servers[0]
+	if s.Command != "new-command" {
+		t.Errorf("expected command 'new-command', got: %s", s.Command)
+	}
+	if len(s.Args) != 1 || s.Args[0] != "--flag" {
+		t.Errorf("expected args ['--flag'], got: %v", s.Args)
+	}
+}
+
+func TestAddUserMCPServerTo_PreservesOtherServers(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "mcp-servers.yaml")
+
+	// Add two servers
+	server1 := plugin.MCPServer{
+		Name:    "server-one",
+		Type:    plugin.MCPServerTypeStdio,
+		Command: "cmd1",
+		Source:  "user",
+	}
+	server2 := plugin.MCPServer{
+		Name:    "server-two",
+		Type:    plugin.MCPServerTypeHTTP,
+		URL:     "https://example.com",
+		Source:  "user",
+	}
+
+	if _, err := AddUserMCPServerTo(path, server1); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, err := AddUserMCPServerTo(path, server2); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	// Verify both servers exist
+	servers, err := LoadUserMCPServersFrom(path)
+	if err != nil {
+		t.Fatalf("error loading servers: %v", err)
+	}
+	if len(servers) != 2 {
+		t.Fatalf("expected 2 servers, got: %d", len(servers))
+	}
+
+	// Sort by name for predictable testing
+	sort.Slice(servers, func(i, j int) bool {
+		return servers[i].Name < servers[j].Name
+	})
+
+	if servers[0].Name != "server-one" {
+		t.Errorf("expected first server 'server-one', got: %s", servers[0].Name)
+	}
+	if servers[1].Name != "server-two" {
+		t.Errorf("expected second server 'server-two', got: %s", servers[1].Name)
+	}
+}
+
+func TestAddUserMCPServerTo_HTTPServer(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "mcp-servers.yaml")
+
+	server := plugin.MCPServer{
+		Name:    "my-http",
+		Type:    plugin.MCPServerTypeHTTP,
+		URL:     "https://api.example.com/mcp",
+		Headers: map[string]string{"Authorization": "Bearer token"},
+		Env:     map[string]string{"API_KEY": "secret"},
+		Source:  "user",
+	}
+
+	replaced, err := AddUserMCPServerTo(path, server)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if replaced {
+		t.Error("expected replaced=false for new server")
+	}
+
+	// Verify the server was saved correctly
+	servers, err := LoadUserMCPServersFrom(path)
+	if err != nil {
+		t.Fatalf("error loading servers: %v", err)
+	}
+	if len(servers) != 1 {
+		t.Fatalf("expected 1 server, got: %d", len(servers))
+	}
+
+	s := servers[0]
+	if s.Type != plugin.MCPServerTypeHTTP {
+		t.Errorf("expected type 'http', got: %s", s.Type)
+	}
+	if s.URL != "https://api.example.com/mcp" {
+		t.Errorf("expected URL 'https://api.example.com/mcp', got: %s", s.URL)
+	}
+	if s.Headers["Authorization"] != "Bearer token" {
+		t.Errorf("expected Authorization header 'Bearer token', got: %s", s.Headers["Authorization"])
+	}
+}
+
+func TestAddUserMCPServerTo_SSEServer(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "mcp-servers.yaml")
+
+	server := plugin.MCPServer{
+		Name:    "my-sse",
+		Type:    plugin.MCPServerTypeSSE,
+		URL:     "https://sse.example.com/events",
+		Headers: map[string]string{"X-Custom": "value"},
+		Source:  "user",
+	}
+
+	replaced, err := AddUserMCPServerTo(path, server)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if replaced {
+		t.Error("expected replaced=false for new server")
+	}
+
+	// Verify the server was saved correctly
+	servers, err := LoadUserMCPServersFrom(path)
+	if err != nil {
+		t.Fatalf("error loading servers: %v", err)
+	}
+	if len(servers) != 1 {
+		t.Fatalf("expected 1 server, got: %d", len(servers))
+	}
+
+	s := servers[0]
+	if s.Type != plugin.MCPServerTypeSSE {
+		t.Errorf("expected type 'sse', got: %s", s.Type)
+	}
+	if s.URL != "https://sse.example.com/events" {
+		t.Errorf("expected URL, got: %s", s.URL)
+	}
+}
+
+func TestAddUserMCPServerTo_CreatesDirectory(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "subdir", "nested", "mcp-servers.yaml")
+
+	server := plugin.MCPServer{
+		Name:    "test",
+		Type:    plugin.MCPServerTypeStdio,
+		Command: "cmd",
+		Source:  "user",
+	}
+
+	_, err := AddUserMCPServerTo(path, server)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	// Verify the file exists
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		t.Error("expected file to be created")
+	}
+}
