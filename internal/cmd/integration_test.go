@@ -2,12 +2,15 @@ package cmd
 
 import (
 	"bytes"
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/geowa4/skill-keeper/internal/bundle"
+	"github.com/geowa4/skill-keeper/internal/mcp"
 	"github.com/geowa4/skill-keeper/internal/plugin"
 	"github.com/geowa4/skill-keeper/internal/symlink"
 	"github.com/spf13/viper"
@@ -837,5 +840,791 @@ func TestIntegration_CommandAmbiguityAcrossRepos(t *testing.T) {
 	}
 	if !strings.Contains(errMsg, "--repo") {
 		t.Errorf("error message should suggest --repo flag: %s", errMsg)
+	}
+}
+
+// --- MCP Integration Tests ---
+
+// testMCPServer defines an MCP server fixture for testing.
+type testMCPServer struct {
+	name    string
+	sType   string // "http", "stdio", "sse"
+	url     string // for http/sse
+	command string // for stdio
+	args    []string
+	env     map[string]string
+	headers map[string]string
+}
+
+// createTestRepoWithMCP creates a test repository with MCP servers defined.
+func createTestRepoWithMCP(t *testing.T, pluginsDir, repoName string, plugins []testPlugin, mcpServers []testMCPServer) string {
+	t.Helper()
+	repoPath := createTestRepo(t, pluginsDir, repoName, plugins)
+
+	// Only add mcp-servers.json if there are servers
+	if len(mcpServers) == 0 {
+		return repoPath
+	}
+
+	// Build mcp-servers.json content
+	var serverEntries []string
+	for _, s := range mcpServers {
+		var fields []string
+		if s.sType != "" {
+			fields = append(fields, fmt.Sprintf(`"type": %q`, s.sType))
+		}
+		if s.url != "" {
+			fields = append(fields, fmt.Sprintf(`"url": %q`, s.url))
+		}
+		if s.command != "" {
+			fields = append(fields, fmt.Sprintf(`"command": %q`, s.command))
+		}
+		if len(s.args) > 0 {
+			argsJSON, _ := json.Marshal(s.args)
+			fields = append(fields, fmt.Sprintf(`"args": %s`, argsJSON))
+		}
+		if len(s.env) > 0 {
+			envJSON, _ := json.Marshal(s.env)
+			fields = append(fields, fmt.Sprintf(`"env": %s`, envJSON))
+		}
+		if len(s.headers) > 0 {
+			headersJSON, _ := json.Marshal(s.headers)
+			fields = append(fields, fmt.Sprintf(`"headers": %s`, headersJSON))
+		}
+		serverEntries = append(serverEntries, fmt.Sprintf(`%q: {%s}`, s.name, strings.Join(fields, ", ")))
+	}
+
+	mcpJSON := fmt.Sprintf(`{"mcpServers": {%s}}`, strings.Join(serverEntries, ", "))
+	mcpPath := filepath.Join(repoPath, ".claude-plugin", "mcp-servers.json")
+	if err := os.WriteFile(mcpPath, []byte(mcpJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	return repoPath
+}
+
+// createUserMCPServersFile creates a user MCP servers config file.
+func createUserMCPServersFile(t *testing.T, configHome string, mcpServers []testMCPServer) string {
+	t.Helper()
+
+	configDir := filepath.Join(configHome, "skill-keeper")
+	if err := os.MkdirAll(configDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Build YAML content
+	var lines []string
+	lines = append(lines, "mcpServers:")
+	for _, s := range mcpServers {
+		lines = append(lines, fmt.Sprintf("  %s:", s.name))
+		if s.sType != "" {
+			lines = append(lines, fmt.Sprintf("    type: %s", s.sType))
+		}
+		if s.url != "" {
+			lines = append(lines, fmt.Sprintf("    url: %s", s.url))
+		}
+		if s.command != "" {
+			lines = append(lines, fmt.Sprintf("    command: %s", s.command))
+		}
+		if len(s.args) > 0 {
+			lines = append(lines, "    args:")
+			for _, arg := range s.args {
+				lines = append(lines, fmt.Sprintf("      - %s", arg))
+			}
+		}
+		if len(s.env) > 0 {
+			lines = append(lines, "    env:")
+			for k, v := range s.env {
+				lines = append(lines, fmt.Sprintf("      %s: %s", k, v))
+			}
+		}
+		if len(s.headers) > 0 {
+			lines = append(lines, "    headers:")
+			for k, v := range s.headers {
+				lines = append(lines, fmt.Sprintf("      %s: %s", k, v))
+			}
+		}
+	}
+
+	yamlContent := strings.Join(lines, "\n") + "\n"
+	path := filepath.Join(configDir, "mcp-servers.yaml")
+	if err := os.WriteFile(path, []byte(yamlContent), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	return path
+}
+
+func TestIntegration_MCPDiscoveryFromPluginRepos(t *testing.T) {
+	_, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	// Create repo with MCP servers
+	createTestRepoWithMCP(t, pluginsDir, "mcp-repo", []testPlugin{
+		{name: "test-plugin", source: "./skills", skills: []testSkill{{name: "dummy", description: "Dummy skill"}}},
+	}, []testMCPServer{
+		{name: "github-tools", sType: "stdio", command: "npx", args: []string{"-y", "@modelcontextprotocol/server-github"}},
+		{name: "api-server", sType: "http", url: "https://api.example.com/mcp"},
+		{name: "sse-server", sType: "sse", url: "https://sse.example.com/events"},
+	})
+
+	// Discover MCP servers
+	servers, err := plugin.DiscoverMCPServers(pluginsDir)
+	if err != nil {
+		t.Fatalf("DiscoverMCPServers() error: %v", err)
+	}
+
+	if len(servers) != 3 {
+		t.Fatalf("expected 3 MCP servers, got %d", len(servers))
+	}
+
+	// Verify server metadata
+	serverMap := make(map[string]plugin.MCPServer)
+	for _, s := range servers {
+		serverMap[s.Name] = s
+	}
+
+	// Check stdio server
+	if s, ok := serverMap["github-tools"]; !ok {
+		t.Error("github-tools server not found")
+	} else {
+		if s.Type != plugin.MCPServerTypeStdio {
+			t.Errorf("github-tools type = %q, want stdio", s.Type)
+		}
+		if s.Command != "npx" {
+			t.Errorf("github-tools command = %q, want npx", s.Command)
+		}
+		if len(s.Args) != 2 || s.Args[0] != "-y" {
+			t.Errorf("github-tools args = %v, want [-y @modelcontextprotocol/server-github]", s.Args)
+		}
+		if s.Source != "plugin:mcp-repo" {
+			t.Errorf("github-tools source = %q, want plugin:mcp-repo", s.Source)
+		}
+	}
+
+	// Check http server
+	if s, ok := serverMap["api-server"]; !ok {
+		t.Error("api-server server not found")
+	} else {
+		if s.Type != plugin.MCPServerTypeHTTP {
+			t.Errorf("api-server type = %q, want http", s.Type)
+		}
+		if s.URL != "https://api.example.com/mcp" {
+			t.Errorf("api-server url = %q, want https://api.example.com/mcp", s.URL)
+		}
+	}
+
+	// Check sse server
+	if s, ok := serverMap["sse-server"]; !ok {
+		t.Error("sse-server server not found")
+	} else {
+		if s.Type != plugin.MCPServerTypeSSE {
+			t.Errorf("sse-server type = %q, want sse", s.Type)
+		}
+	}
+}
+
+func TestIntegration_MCPUserConfigLoading(t *testing.T) {
+	configHome, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	// Create user MCP servers config
+	userServersPath := createUserMCPServersFile(t, configHome, []testMCPServer{
+		{name: "my-local-server", sType: "stdio", command: "/usr/local/bin/my-server"},
+		{name: "my-api", sType: "http", url: "https://my-api.example.com/mcp"},
+	})
+
+	// Load user servers directly
+	servers, err := mcp.LoadUserMCPServersFrom(userServersPath)
+	if err != nil {
+		t.Fatalf("LoadUserMCPServersFrom() error: %v", err)
+	}
+
+	if len(servers) != 2 {
+		t.Fatalf("expected 2 user MCP servers, got %d", len(servers))
+	}
+
+	// Verify servers
+	serverMap := make(map[string]plugin.MCPServer)
+	for _, s := range servers {
+		serverMap[s.Name] = s
+	}
+
+	if s, ok := serverMap["my-local-server"]; !ok {
+		t.Error("my-local-server not found")
+	} else {
+		if s.Source != "user" {
+			t.Errorf("my-local-server source = %q, want user", s.Source)
+		}
+		if s.Type != plugin.MCPServerTypeStdio {
+			t.Errorf("my-local-server type = %q, want stdio", s.Type)
+		}
+	}
+
+	// Test LoadAllServers integration (combines plugin + user)
+	createTestRepoWithMCP(t, pluginsDir, "plugin-repo", []testPlugin{
+		{name: "p", source: "./skills", skills: []testSkill{{name: "s", description: "d"}}},
+	}, []testMCPServer{
+		{name: "plugin-server", sType: "http", url: "https://plugin.example.com"},
+	})
+
+	allServers, conflicts, err := mcp.LoadAllServersWithUserPath(pluginsDir, userServersPath)
+	if err != nil {
+		t.Fatalf("LoadAllServersWithUserPath() error: %v", err)
+	}
+
+	// Should have 3 servers total (1 plugin + 2 user)
+	if len(allServers) != 3 {
+		t.Fatalf("expected 3 total servers, got %d", len(allServers))
+	}
+
+	// No conflicts (different names)
+	if len(conflicts) != 0 {
+		t.Errorf("expected 0 conflicts, got %d", len(conflicts))
+	}
+}
+
+func TestIntegration_MCPConflictDetection(t *testing.T) {
+	configHome, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	// Create plugin repo with an MCP server
+	createTestRepoWithMCP(t, pluginsDir, "repo-a", []testPlugin{
+		{name: "p", source: "./skills", skills: []testSkill{{name: "s", description: "d"}}},
+	}, []testMCPServer{
+		{name: "shared-server", sType: "http", url: "https://repo-a.example.com"},
+	})
+
+	// Create user config with same server name but different config
+	userServersPath := createUserMCPServersFile(t, configHome, []testMCPServer{
+		{name: "shared-server", sType: "http", url: "https://user.example.com"},
+	})
+
+	allServers, conflicts, err := mcp.LoadAllServersWithUserPath(pluginsDir, userServersPath)
+	if err != nil {
+		t.Fatalf("LoadAllServersWithUserPath() error: %v", err)
+	}
+
+	// Should have 1 server (user overrides plugin)
+	if len(allServers) != 1 {
+		t.Fatalf("expected 1 server (merged), got %d", len(allServers))
+	}
+
+	// Should have 1 conflict
+	if len(conflicts) != 1 {
+		t.Fatalf("expected 1 conflict, got %d", len(conflicts))
+	}
+
+	// User should win
+	if allServers[0].URL != "https://user.example.com" {
+		t.Errorf("expected user config to win, got URL %q", allServers[0].URL)
+	}
+
+	// Conflict should show old and new
+	c := conflicts[0]
+	if c.Name != "shared-server" {
+		t.Errorf("conflict name = %q, want shared-server", c.Name)
+	}
+	if c.OldServer.Source != "plugin:repo-a" {
+		t.Errorf("conflict old source = %q, want plugin:repo-a", c.OldServer.Source)
+	}
+	if c.NewServer.Source != "user" {
+		t.Errorf("conflict new source = %q, want user", c.NewServer.Source)
+	}
+}
+
+func TestIntegration_MCPIdenticalConfigNoConflict(t *testing.T) {
+	configHome, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	// Create plugin repo with an MCP server
+	createTestRepoWithMCP(t, pluginsDir, "repo-a", []testPlugin{
+		{name: "p", source: "./skills", skills: []testSkill{{name: "s", description: "d"}}},
+	}, []testMCPServer{
+		{name: "shared-server", sType: "http", url: "https://same.example.com"},
+	})
+
+	// Create user config with same server name AND same config
+	userServersPath := createUserMCPServersFile(t, configHome, []testMCPServer{
+		{name: "shared-server", sType: "http", url: "https://same.example.com"},
+	})
+
+	_, conflicts, err := mcp.LoadAllServersWithUserPath(pluginsDir, userServersPath)
+	if err != nil {
+		t.Fatalf("LoadAllServersWithUserPath() error: %v", err)
+	}
+
+	// Should have NO conflicts (identical configs)
+	if len(conflicts) != 0 {
+		t.Fatalf("expected 0 conflicts for identical configs, got %d", len(conflicts))
+	}
+}
+
+func TestIntegration_BundleWithMCPServers(t *testing.T) {
+	configHome, _, pluginsDir, bundlesDir := setupIntegrationEnv(t)
+
+	// Ensure bundles directory exists
+	if err := os.MkdirAll(bundlesDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create test repo with skills and MCP servers
+	createTestRepoWithMCP(t, pluginsDir, "test-repo", []testPlugin{
+		{
+			name:   "test-plugin",
+			source: "./skills",
+			skills: []testSkill{
+				{name: "pdf", description: "PDF tools"},
+			},
+		},
+	}, []testMCPServer{
+		{name: "github-server", sType: "stdio", command: "npx", args: []string{"-y", "@github/mcp-server"}},
+		{name: "slack-server", sType: "http", url: "https://slack.example.com/mcp"},
+	})
+
+	// Create user MCP servers
+	createUserMCPServersFile(t, configHome, []testMCPServer{
+		{name: "my-local", sType: "stdio", command: "/usr/bin/local-server"},
+	})
+
+	// Create a bundle with skills AND MCP servers
+	b := bundle.Bundle{
+		Name:        "mcp-bundle",
+		Description: "Bundle with MCP servers",
+		Skills: []string{
+			"test-repo/skills/pdf",
+		},
+		MCPServers: []string{
+			"github-server",
+			"my-local",
+		},
+	}
+	if err := bundle.Save(bundlesDir, b); err != nil {
+		t.Fatalf("bundle.Save() error: %v", err)
+	}
+
+	// Load and verify the bundle
+	loaded, err := bundle.Load(bundlesDir, "mcp-bundle")
+	if err != nil {
+		t.Fatalf("bundle.Load() error: %v", err)
+	}
+
+	if len(loaded.Skills) != 1 {
+		t.Errorf("expected 1 skill, got %d", len(loaded.Skills))
+	}
+	if len(loaded.MCPServers) != 2 {
+		t.Errorf("expected 2 MCP servers in bundle, got %d", len(loaded.MCPServers))
+	}
+	if loaded.MCPServers[0] != "github-server" || loaded.MCPServers[1] != "my-local" {
+		t.Errorf("unexpected MCP server names: %v", loaded.MCPServers)
+	}
+
+	// Test bundle resolution with ResolveMCPServers
+	allServers, _, err := mcp.LoadAllServers(pluginsDir)
+	if err != nil {
+		t.Fatalf("LoadAllServers() error: %v", err)
+	}
+
+	resolvedServers := bundle.ResolveMCPServers(loaded, allServers)
+	if len(resolvedServers) != 2 {
+		t.Fatalf("expected 2 resolved MCP servers, got %d", len(resolvedServers))
+	}
+}
+
+func TestIntegration_LinkMCPServer(t *testing.T) {
+	_, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	// Create repo with MCP servers
+	createTestRepoWithMCP(t, pluginsDir, "mcp-repo", []testPlugin{
+		{name: "p", source: "./skills", skills: []testSkill{{name: "s", description: "d"}}},
+	}, []testMCPServer{
+		{name: "test-mcp", sType: "http", url: "https://test.example.com/mcp"},
+	})
+
+	// Setup link directories
+	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
+	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	mcpTargetDir := t.TempDir()
+
+	// Link an MCP server
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, mcpTargetDir, nil, nil, []string{"test-mcp"}, nil, "", "", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error: %v", err)
+	}
+
+	// Verify .mcp.json was created
+	mcpPath := filepath.Join(mcpTargetDir, ".mcp.json")
+	if _, err := os.Stat(mcpPath); os.IsNotExist(err) {
+		t.Fatal(".mcp.json was not created")
+	}
+
+	// Read and verify contents
+	servers, err := mcp.ReadFile(mcpPath)
+	if err != nil {
+		t.Fatalf("ReadFile() error: %v", err)
+	}
+	if len(servers) != 1 {
+		t.Fatalf("expected 1 server in .mcp.json, got %d", len(servers))
+	}
+	if servers[0].Name != "test-mcp" {
+		t.Errorf("server name = %q, want test-mcp", servers[0].Name)
+	}
+	if servers[0].URL != "https://test.example.com/mcp" {
+		t.Errorf("server url = %q, want https://test.example.com/mcp", servers[0].URL)
+	}
+}
+
+func TestIntegration_LinkMultipleMCPServers(t *testing.T) {
+	_, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	// Create repo with multiple MCP servers
+	createTestRepoWithMCP(t, pluginsDir, "mcp-repo", []testPlugin{
+		{name: "p", source: "./skills", skills: []testSkill{{name: "s", description: "d"}}},
+	}, []testMCPServer{
+		{name: "server-a", sType: "http", url: "https://a.example.com"},
+		{name: "server-b", sType: "stdio", command: "/bin/server-b"},
+		{name: "server-c", sType: "sse", url: "https://c.example.com/events"},
+	})
+
+	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
+	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	mcpTargetDir := t.TempDir()
+
+	// Link multiple servers
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, mcpTargetDir, nil, nil, []string{"server-a", "server-b"}, nil, "", "", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error: %v", err)
+	}
+
+	servers, err := mcp.ReadFile(filepath.Join(mcpTargetDir, ".mcp.json"))
+	if err != nil {
+		t.Fatalf("ReadFile() error: %v", err)
+	}
+	if len(servers) != 2 {
+		t.Fatalf("expected 2 servers, got %d", len(servers))
+	}
+
+	serverMap := make(map[string]plugin.MCPServer)
+	for _, s := range servers {
+		serverMap[s.Name] = s
+	}
+	if _, ok := serverMap["server-a"]; !ok {
+		t.Error("server-a not found")
+	}
+	if _, ok := serverMap["server-b"]; !ok {
+		t.Error("server-b not found")
+	}
+}
+
+func TestIntegration_LinkMCPServerNotFound(t *testing.T) {
+	_, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	// Create repo without MCP servers
+	createTestRepo(t, pluginsDir, "no-mcp-repo", []testPlugin{
+		{name: "p", source: "./skills", skills: []testSkill{{name: "s", description: "d"}}},
+	})
+
+	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
+	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	mcpTargetDir := t.TempDir()
+
+	// Try to link non-existent MCP server
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, mcpTargetDir, nil, nil, []string{"nonexistent-mcp"}, nil, "", "", false)
+	if err == nil {
+		t.Fatal("expected error for non-existent MCP server")
+	}
+	if !strings.Contains(err.Error(), "nonexistent-mcp") {
+		t.Errorf("error message should mention server name: %v", err)
+	}
+}
+
+func TestIntegration_MergeIntoExistingMCPJSON(t *testing.T) {
+	_, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	// Create repo with MCP servers
+	createTestRepoWithMCP(t, pluginsDir, "mcp-repo", []testPlugin{
+		{name: "p", source: "./skills", skills: []testSkill{{name: "s", description: "d"}}},
+	}, []testMCPServer{
+		{name: "new-server", sType: "http", url: "https://new.example.com"},
+	})
+
+	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
+	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	mcpTargetDir := t.TempDir()
+	mcpPath := filepath.Join(mcpTargetDir, ".mcp.json")
+
+	// Create existing .mcp.json with some servers
+	existingServers := []plugin.MCPServer{
+		{Name: "existing-server", Type: plugin.MCPServerTypeStdio, Command: "/bin/existing"},
+	}
+	if err := mcp.WriteFile(mcpPath, existingServers); err != nil {
+		t.Fatalf("WriteFile() error: %v", err)
+	}
+
+	// Link new server (should merge)
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, mcpTargetDir, nil, nil, []string{"new-server"}, nil, "", "", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error: %v", err)
+	}
+
+	// Verify both servers exist
+	servers, err := mcp.ReadFile(mcpPath)
+	if err != nil {
+		t.Fatalf("ReadFile() error: %v", err)
+	}
+	if len(servers) != 2 {
+		t.Fatalf("expected 2 servers after merge, got %d", len(servers))
+	}
+
+	serverMap := make(map[string]plugin.MCPServer)
+	for _, s := range servers {
+		serverMap[s.Name] = s
+	}
+	if _, ok := serverMap["existing-server"]; !ok {
+		t.Error("existing-server was removed during merge")
+	}
+	if _, ok := serverMap["new-server"]; !ok {
+		t.Error("new-server was not added")
+	}
+}
+
+func TestIntegration_LinkBundleWithMCPServers(t *testing.T) {
+	configHome, _, pluginsDir, bundlesDir := setupIntegrationEnv(t)
+
+	if err := os.MkdirAll(bundlesDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create repo with skills and MCP servers
+	createTestRepoWithMCP(t, pluginsDir, "test-repo", []testPlugin{
+		{
+			name:   "test-plugin",
+			source: "./skills",
+			skills: []testSkill{{name: "pdf", description: "PDF tools"}},
+		},
+	}, []testMCPServer{
+		{name: "bundle-mcp", sType: "http", url: "https://bundle.example.com"},
+	})
+
+	// Create user MCP server
+	createUserMCPServersFile(t, configHome, []testMCPServer{
+		{name: "user-mcp", sType: "stdio", command: "/usr/bin/user-mcp"},
+	})
+
+	// Create bundle with skill and MCP server
+	b := bundle.Bundle{
+		Name:        "full-bundle",
+		Description: "Bundle with everything",
+		Skills: []string{
+			"test-repo/skills/pdf",
+		},
+		MCPServers: []string{
+			"bundle-mcp",
+			"user-mcp",
+		},
+	}
+	if err := bundle.Save(bundlesDir, b); err != nil {
+		t.Fatal(err)
+	}
+
+	// Link the bundle
+	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
+	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	mcpTargetDir := t.TempDir()
+
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, mcpTargetDir, nil, nil, nil, []string{"full-bundle"}, "", "", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error: %v", err)
+	}
+
+	// Verify skill was linked
+	skillLink := filepath.Join(skillsDir, "pdf")
+	if _, err := os.Lstat(skillLink); os.IsNotExist(err) {
+		t.Error("skill symlink was not created")
+	}
+
+	// Verify MCP servers were linked
+	servers, err := mcp.ReadFile(filepath.Join(mcpTargetDir, ".mcp.json"))
+	if err != nil {
+		t.Fatalf("ReadFile() error: %v", err)
+	}
+	if len(servers) != 2 {
+		t.Fatalf("expected 2 MCP servers, got %d", len(servers))
+	}
+
+	serverMap := make(map[string]plugin.MCPServer)
+	for _, s := range servers {
+		serverMap[s.Name] = s
+	}
+	if _, ok := serverMap["bundle-mcp"]; !ok {
+		t.Error("bundle-mcp not linked")
+	}
+	if _, ok := serverMap["user-mcp"]; !ok {
+		t.Error("user-mcp not linked")
+	}
+}
+
+func TestIntegration_LinkMCPDryRun(t *testing.T) {
+	_, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	createTestRepoWithMCP(t, pluginsDir, "mcp-repo", []testPlugin{
+		{name: "p", source: "./skills", skills: []testSkill{{name: "s", description: "d"}}},
+	}, []testMCPServer{
+		{name: "dry-run-mcp", sType: "http", url: "https://dryrun.example.com"},
+	})
+
+	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
+	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	mcpTargetDir := t.TempDir()
+
+	// Dry run should not create .mcp.json
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, mcpTargetDir, nil, nil, []string{"dry-run-mcp"}, nil, "", "", true)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error: %v", err)
+	}
+
+	// Verify .mcp.json was NOT created
+	mcpPath := filepath.Join(mcpTargetDir, ".mcp.json")
+	if _, err := os.Stat(mcpPath); !os.IsNotExist(err) {
+		t.Error(".mcp.json should not be created in dry-run mode")
+	}
+}
+
+func TestIntegration_LinkMCPWithSkillsAndCommands(t *testing.T) {
+	_, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	// Create repo with skills, commands, and MCP servers
+	createTestRepoWithMCP(t, pluginsDir, "full-repo", []testPlugin{
+		{
+			name:   "full-plugin",
+			source: "./skills",
+			skills: []testSkill{
+				{name: "pdf", description: "PDF tools"},
+			},
+			commands: []testCommand{
+				{name: "review", description: "Review command"},
+			},
+		},
+	}, []testMCPServer{
+		{name: "full-mcp", sType: "http", url: "https://full.example.com"},
+	})
+
+	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
+	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	mcpTargetDir := t.TempDir()
+
+	// Link skill, command, and MCP server together
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, mcpTargetDir, []string{"pdf"}, []string{"review"}, []string{"full-mcp"}, nil, "", "", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error: %v", err)
+	}
+
+	// Verify all three were linked
+	if _, err := os.Lstat(filepath.Join(skillsDir, "pdf")); os.IsNotExist(err) {
+		t.Error("skill not linked")
+	}
+	if _, err := os.Lstat(filepath.Join(commandsDir, "review.md")); os.IsNotExist(err) {
+		t.Error("command not linked")
+	}
+
+	servers, err := mcp.ReadFile(filepath.Join(mcpTargetDir, ".mcp.json"))
+	if err != nil {
+		t.Fatalf("ReadFile() error: %v", err)
+	}
+	if len(servers) != 1 || servers[0].Name != "full-mcp" {
+		t.Error("MCP server not linked correctly")
+	}
+}
+
+func TestIntegration_MCPOnlyBundle(t *testing.T) {
+	configHome, _, pluginsDir, bundlesDir := setupIntegrationEnv(t)
+
+	if err := os.MkdirAll(bundlesDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create repo with MCP servers only (no skills required in marketplace for MCP)
+	createTestRepoWithMCP(t, pluginsDir, "mcp-only-repo", []testPlugin{
+		{name: "p", source: "./skills", skills: []testSkill{{name: "s", description: "d"}}},
+	}, []testMCPServer{
+		{name: "mcp-only-server", sType: "http", url: "https://mcponly.example.com"},
+	})
+
+	// Create user MCP server
+	createUserMCPServersFile(t, configHome, []testMCPServer{
+		{name: "user-only-server", sType: "stdio", command: "/usr/bin/user-only"},
+	})
+
+	// Create bundle with MCP servers only (no skills)
+	b := bundle.Bundle{
+		Name:        "mcp-only-bundle",
+		Description: "Bundle with only MCP servers",
+		MCPServers: []string{
+			"mcp-only-server",
+			"user-only-server",
+		},
+	}
+	if err := bundle.Save(bundlesDir, b); err != nil {
+		t.Fatal(err)
+	}
+
+	// Link the MCP-only bundle
+	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
+	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	mcpTargetDir := t.TempDir()
+
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, mcpTargetDir, nil, nil, nil, []string{"mcp-only-bundle"}, "", "", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error: %v", err)
+	}
+
+	// Verify MCP servers were linked
+	servers, err := mcp.ReadFile(filepath.Join(mcpTargetDir, ".mcp.json"))
+	if err != nil {
+		t.Fatalf("ReadFile() error: %v", err)
+	}
+	if len(servers) != 2 {
+		t.Fatalf("expected 2 MCP servers, got %d", len(servers))
+	}
+}
+
+func TestIntegration_BundleMCPDuplicateWithFlag(t *testing.T) {
+	configHome, _, pluginsDir, bundlesDir := setupIntegrationEnv(t)
+
+	if err := os.MkdirAll(bundlesDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	createTestRepoWithMCP(t, pluginsDir, "test-repo", []testPlugin{
+		{name: "p", source: "./skills", skills: []testSkill{{name: "s", description: "d"}}},
+	}, []testMCPServer{
+		{name: "shared-mcp", sType: "http", url: "https://shared.example.com"},
+	})
+
+	createUserMCPServersFile(t, configHome, []testMCPServer{})
+
+	// Create bundle that references shared-mcp
+	b := bundle.Bundle{
+		Name:        "dup-bundle",
+		Description: "Bundle for duplicate test",
+		MCPServers:  []string{"shared-mcp"},
+	}
+	if err := bundle.Save(bundlesDir, b); err != nil {
+		t.Fatal(err)
+	}
+
+	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
+	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	mcpTargetDir := t.TempDir()
+
+	// Link with both --mcp and --bundle referencing the same server
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, mcpTargetDir, nil, nil, []string{"shared-mcp"}, []string{"dup-bundle"}, "", "", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error: %v", err)
+	}
+
+	// Should only have 1 server (duplicate detection)
+	servers, err := mcp.ReadFile(filepath.Join(mcpTargetDir, ".mcp.json"))
+	if err != nil {
+		t.Fatalf("ReadFile() error: %v", err)
+	}
+	if len(servers) != 1 {
+		t.Fatalf("expected 1 server (no duplicates), got %d", len(servers))
 	}
 }
