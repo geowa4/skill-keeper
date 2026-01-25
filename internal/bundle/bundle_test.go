@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/geowa4/skill-keeper/internal/plugin"
 )
 
 func TestLoadBundle(t *testing.T) {
@@ -348,4 +350,220 @@ func contains(s, substr string) bool {
 		}
 	}
 	return false
+}
+
+func TestLoadBundleWithMCPServers(t *testing.T) {
+	dir := t.TempDir()
+	content := `name: mcp-bundle
+description: A bundle with MCP servers
+skills:
+  - repo-one/skills/skill-a
+mcpServers:
+  - github-tools
+  - slack-bot
+`
+	if err := os.WriteFile(filepath.Join(dir, "mcp-bundle.yaml"), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	b, err := Load(dir, "mcp-bundle")
+	if err != nil {
+		t.Fatalf("Load() error: %v", err)
+	}
+
+	if b.Name != "mcp-bundle" {
+		t.Errorf("Name = %q, want %q", b.Name, "mcp-bundle")
+	}
+	if len(b.Skills) != 1 {
+		t.Fatalf("Skills count = %d, want 1", len(b.Skills))
+	}
+	if len(b.MCPServers) != 2 {
+		t.Fatalf("MCPServers count = %d, want 2", len(b.MCPServers))
+	}
+	if b.MCPServers[0] != "github-tools" {
+		t.Errorf("MCPServers[0] = %q, want %q", b.MCPServers[0], "github-tools")
+	}
+	if b.MCPServers[1] != "slack-bot" {
+		t.Errorf("MCPServers[1] = %q, want %q", b.MCPServers[1], "slack-bot")
+	}
+}
+
+func TestSaveBundleWithMCPServers(t *testing.T) {
+	dir := t.TempDir()
+	b := Bundle{
+		Name:        "full-bundle",
+		Description: "A bundle with skills, commands, and MCP servers",
+		Skills:      []string{"repo/skills/a"},
+		Commands:    []string{"repo/commands/x.md"},
+		MCPServers:  []string{"my-api", "local-tool"},
+	}
+
+	if err := Save(dir, b); err != nil {
+		t.Fatalf("Save() error: %v", err)
+	}
+
+	// Verify we can load it back with MCP servers intact
+	loaded, err := Load(dir, "full-bundle")
+	if err != nil {
+		t.Fatalf("Load() after Save() error: %v", err)
+	}
+	if len(loaded.Skills) != 1 {
+		t.Fatalf("Skills count = %d, want 1", len(loaded.Skills))
+	}
+	if len(loaded.Commands) != 1 {
+		t.Fatalf("Commands count = %d, want 1", len(loaded.Commands))
+	}
+	if len(loaded.MCPServers) != 2 {
+		t.Fatalf("MCPServers count = %d, want 2", len(loaded.MCPServers))
+	}
+	if loaded.MCPServers[0] != "my-api" {
+		t.Errorf("MCPServers[0] = %q, want %q", loaded.MCPServers[0], "my-api")
+	}
+	if loaded.MCPServers[1] != "local-tool" {
+		t.Errorf("MCPServers[1] = %q, want %q", loaded.MCPServers[1], "local-tool")
+	}
+}
+
+func TestSaveBundleOmitsEmptyMCPServers(t *testing.T) {
+	dir := t.TempDir()
+	b := Bundle{
+		Name:        "skills-only",
+		Description: "A bundle with only skills",
+		Skills:      []string{"repo/skills/a"},
+		MCPServers:  []string{}, // Empty MCP servers should be omitted in YAML
+	}
+
+	if err := Save(dir, b); err != nil {
+		t.Fatalf("Save() error: %v", err)
+	}
+
+	// Read raw file content to verify mcpServers field is omitted
+	data, err := os.ReadFile(filepath.Join(dir, "skills-only.yaml"))
+	if err != nil {
+		t.Fatalf("reading file: %v", err)
+	}
+
+	content := string(data)
+	// The omitempty tag should prevent "mcpServers: []" from appearing
+	if containsStr(content, "mcpServers:") {
+		t.Error("expected mcpServers field to be omitted when empty, but found it in YAML")
+	}
+}
+
+func TestResolveMCPServers(t *testing.T) {
+	allServers := []plugin.MCPServer{
+		{Name: "github-tools", Type: plugin.MCPServerTypeHTTP, URL: "https://github.example.com/mcp"},
+		{Name: "slack-bot", Type: plugin.MCPServerTypeStdio, Command: "slack-mcp"},
+		{Name: "unused-server", Type: plugin.MCPServerTypeSSE, URL: "https://unused.example.com/sse"},
+	}
+
+	b := Bundle{
+		Name:       "test-bundle",
+		MCPServers: []string{"github-tools", "slack-bot"},
+	}
+
+	result := ResolveMCPServers(b, allServers)
+
+	if len(result) != 2 {
+		t.Fatalf("ResolveMCPServers() count = %d, want 2", len(result))
+	}
+
+	// Check that the correct servers were returned
+	names := make(map[string]bool)
+	for _, s := range result {
+		names[s.Name] = true
+	}
+	if !names["github-tools"] {
+		t.Error("expected github-tools in result")
+	}
+	if !names["slack-bot"] {
+		t.Error("expected slack-bot in result")
+	}
+	if names["unused-server"] {
+		t.Error("did not expect unused-server in result")
+	}
+}
+
+func TestResolveMCPServersEmpty(t *testing.T) {
+	allServers := []plugin.MCPServer{
+		{Name: "github-tools", Type: plugin.MCPServerTypeHTTP, URL: "https://github.example.com/mcp"},
+	}
+
+	b := Bundle{
+		Name:       "test-bundle",
+		MCPServers: []string{}, // Empty
+	}
+
+	result := ResolveMCPServers(b, allServers)
+
+	if result != nil {
+		t.Errorf("ResolveMCPServers() with empty bundle = %v, want nil", result)
+	}
+}
+
+func TestResolveMCPServersNoMatch(t *testing.T) {
+	allServers := []plugin.MCPServer{
+		{Name: "github-tools", Type: plugin.MCPServerTypeHTTP, URL: "https://github.example.com/mcp"},
+	}
+
+	b := Bundle{
+		Name:       "test-bundle",
+		MCPServers: []string{"nonexistent-server"},
+	}
+
+	result := ResolveMCPServers(b, allServers)
+
+	if len(result) != 0 {
+		t.Errorf("ResolveMCPServers() with no match count = %d, want 0", len(result))
+	}
+}
+
+func TestResolveMCPServersPartialMatch(t *testing.T) {
+	allServers := []plugin.MCPServer{
+		{Name: "github-tools", Type: plugin.MCPServerTypeHTTP, URL: "https://github.example.com/mcp"},
+		{Name: "slack-bot", Type: plugin.MCPServerTypeStdio, Command: "slack-mcp"},
+	}
+
+	b := Bundle{
+		Name:       "test-bundle",
+		MCPServers: []string{"github-tools", "nonexistent-server"},
+	}
+
+	result := ResolveMCPServers(b, allServers)
+
+	if len(result) != 1 {
+		t.Fatalf("ResolveMCPServers() count = %d, want 1", len(result))
+	}
+	if result[0].Name != "github-tools" {
+		t.Errorf("result[0].Name = %q, want %q", result[0].Name, "github-tools")
+	}
+}
+
+func TestResolveMCPServersPreservesOrder(t *testing.T) {
+	allServers := []plugin.MCPServer{
+		{Name: "server-c", Type: plugin.MCPServerTypeHTTP, URL: "https://c.example.com"},
+		{Name: "server-a", Type: plugin.MCPServerTypeHTTP, URL: "https://a.example.com"},
+		{Name: "server-b", Type: plugin.MCPServerTypeHTTP, URL: "https://b.example.com"},
+	}
+
+	b := Bundle{
+		Name:       "test-bundle",
+		MCPServers: []string{"server-b", "server-a", "server-c"},
+	}
+
+	result := ResolveMCPServers(b, allServers)
+
+	if len(result) != 3 {
+		t.Fatalf("ResolveMCPServers() count = %d, want 3", len(result))
+	}
+	// Should preserve the order from the bundle
+	if result[0].Name != "server-b" {
+		t.Errorf("result[0].Name = %q, want %q", result[0].Name, "server-b")
+	}
+	if result[1].Name != "server-a" {
+		t.Errorf("result[1].Name = %q, want %q", result[1].Name, "server-a")
+	}
+	if result[2].Name != "server-c" {
+		t.Errorf("result[2].Name = %q, want %q", result[2].Name, "server-c")
+	}
 }
