@@ -24,6 +24,7 @@ var linkBundleCmd = &cobra.Command{
 
 func init() {
 	linkBundleCmd.Flags().String("dir", "", "Override link directory")
+	linkBundleCmd.Flags().String("commands-dir", "", "Override commands link directory")
 	linkCmd.AddCommand(linkBundleCmd)
 }
 
@@ -32,9 +33,13 @@ func runLinkBundle(cmd *cobra.Command, args []string) error {
 	bundlesDir := config.BundlesDir()
 	pluginsDir := config.PluginsDir()
 	linkDir := config.LinkDir()
+	commandsLinkDir := config.CommandsLinkDir()
 
 	if dir, _ := cmd.Flags().GetString("dir"); dir != "" {
 		linkDir = dir
+	}
+	if dir, _ := cmd.Flags().GetString("commands-dir"); dir != "" {
+		commandsLinkDir = dir
 	}
 
 	b, err := bundle.Load(bundlesDir, name)
@@ -42,8 +47,8 @@ func runLinkBundle(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("bundle '%s' not found", name)
 	}
 
-	if len(b.Skills) == 0 {
-		return fmt.Errorf("bundle '%s' has no skills defined", name)
+	if len(b.Skills) == 0 && len(b.Commands) == 0 {
+		return fmt.Errorf("bundle '%s' has no skills or commands defined", name)
 	}
 
 	// Verify all skills exist before linking any
@@ -54,25 +59,57 @@ func runLinkBundle(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	// Create all symlinks
-	var linked []string
+	// Verify all commands exist before linking any
+	commandPaths := bundle.ResolveCommandPaths(b, pluginsDir)
+	for i, path := range commandPaths {
+		if _, err := os.Stat(path); os.IsNotExist(err) {
+			return fmt.Errorf("command path not found: %s (from bundle reference '%s')", path, b.Commands[i])
+		}
+	}
+
+	// Create all skill symlinks
+	var linkedSkills []string
 	for i, path := range skillPaths {
 		skillName := bundle.SkillName(b.Skills[i])
 		linkPath := filepath.Join(linkDir, skillName)
 		if err := symlink.Create(linkPath, path); err != nil {
 			return fmt.Errorf("linking skill '%s': %w", skillName, err)
 		}
-		linked = append(linked, skillName)
+		linkedSkills = append(linkedSkills, skillName)
+	}
+
+	// Create all command symlinks
+	var linkedCommands []string
+	for i, path := range commandPaths {
+		commandName := bundle.CommandName(b.Commands[i])
+		linkPath := filepath.Join(commandsLinkDir, commandName+".md")
+		if err := symlink.Create(linkPath, path); err != nil {
+			return fmt.Errorf("linking command '%s': %w", commandName, err)
+		}
+		linkedCommands = append(linkedCommands, commandName)
 	}
 
 	if output.IsInteractive() {
-		fmt.Printf("Linked %d skills from bundle '%s':\n", len(linked), name)
-		for i, skillName := range linked {
-			fmt.Printf("  %s -> %s\n", skillName, skillPaths[i])
+		totalItems := len(linkedSkills) + len(linkedCommands)
+		fmt.Printf("Linked %d items from bundle '%s':\n", totalItems, name)
+		if len(linkedSkills) > 0 {
+			fmt.Println("\nSkills:")
+			for i, skillName := range linkedSkills {
+				fmt.Printf("  %s -> %s\n", skillName, skillPaths[i])
+			}
+		}
+		if len(linkedCommands) > 0 {
+			fmt.Println("\nCommands:")
+			for i, commandName := range linkedCommands {
+				fmt.Printf("  %s -> %s\n", commandName, commandPaths[i])
+			}
 		}
 	} else {
-		for _, skillName := range linked {
+		for _, skillName := range linkedSkills {
 			fmt.Println(skillName)
+		}
+		for _, commandName := range linkedCommands {
+			fmt.Println(commandName)
 		}
 	}
 

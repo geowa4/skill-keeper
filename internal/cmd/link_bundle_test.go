@@ -112,3 +112,137 @@ func TestRunLinkBundleNotFound(t *testing.T) {
 		t.Error("expected error for missing bundle")
 	}
 }
+
+func TestRunLinkBundleWithCommands(t *testing.T) {
+	// Setup plugins directory with commands
+	pluginsDir := t.TempDir()
+	repoPath := filepath.Join(pluginsDir, "test-repo")
+	if err := os.MkdirAll(filepath.Join(repoPath, "commands"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath, "commands", "review.md"), []byte("# Review"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath, "commands", "analyze.md"), []byte("# Analyze"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Setup bundle with commands
+	bundlesDir := t.TempDir()
+	b := bundle.Bundle{
+		Name:        "cmd-bundle",
+		Description: "Commands bundle",
+		Commands: []string{
+			"test-repo/commands/review.md",
+			"test-repo/commands/analyze.md",
+		},
+	}
+	if err := bundle.Save(bundlesDir, b); err != nil {
+		t.Fatal(err)
+	}
+
+	// Setup commands link directory
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+
+	// Resolve command paths and verify they exist
+	paths := bundle.ResolveCommandPaths(b, pluginsDir)
+	for _, p := range paths {
+		if _, err := os.Stat(p); os.IsNotExist(err) {
+			t.Fatalf("expected command path to exist: %s", p)
+		}
+	}
+
+	// Test loading the bundle
+	loaded, err := bundle.Load(bundlesDir, "cmd-bundle")
+	if err != nil {
+		t.Fatalf("Load() error: %v", err)
+	}
+	if loaded.Name != "cmd-bundle" {
+		t.Errorf("Name = %q, want %q", loaded.Name, "cmd-bundle")
+	}
+	if len(loaded.Commands) != 2 {
+		t.Fatalf("Commands count = %d, want 2", len(loaded.Commands))
+	}
+
+	// Verify symlink creation for commands
+	for i, commandPath := range paths {
+		commandName := bundle.CommandName(loaded.Commands[i])
+		linkPath := filepath.Join(commandsLinkDir, commandName+".md")
+		if err := os.MkdirAll(commandsLinkDir, 0755); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.Symlink(commandPath, linkPath); err != nil {
+			t.Fatalf("Symlink() error: %v", err)
+		}
+
+		got, err := os.Readlink(linkPath)
+		if err != nil {
+			t.Fatalf("Readlink() error: %v", err)
+		}
+		if got != commandPath {
+			t.Errorf("Readlink(%s) = %q, want %q", linkPath, got, commandPath)
+		}
+	}
+}
+
+func TestRunLinkBundleMixed(t *testing.T) {
+	// Setup plugins directory with both skills and commands
+	pluginsDir := t.TempDir()
+	repoPath := filepath.Join(pluginsDir, "test-repo")
+	if err := os.MkdirAll(filepath.Join(repoPath, "skills", "pdf"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repoPath, "commands"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath, "skills", "pdf", "SKILL.md"), []byte("# PDF"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath, "commands", "review.md"), []byte("# Review"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Setup bundle with both skills and commands
+	bundlesDir := t.TempDir()
+	b := bundle.Bundle{
+		Name:        "mixed-bundle",
+		Description: "Mixed bundle",
+		Skills: []string{
+			"test-repo/skills/pdf",
+		},
+		Commands: []string{
+			"test-repo/commands/review.md",
+		},
+	}
+	if err := bundle.Save(bundlesDir, b); err != nil {
+		t.Fatal(err)
+	}
+
+	// Resolve and verify paths
+	skillPaths := bundle.ResolveSkillPaths(b, pluginsDir)
+	commandPaths := bundle.ResolveCommandPaths(b, pluginsDir)
+
+	for _, p := range skillPaths {
+		if _, err := os.Stat(p); os.IsNotExist(err) {
+			t.Fatalf("expected skill path to exist: %s", p)
+		}
+	}
+	for _, p := range commandPaths {
+		if _, err := os.Stat(p); os.IsNotExist(err) {
+			t.Fatalf("expected command path to exist: %s", p)
+		}
+	}
+
+	// Load bundle
+	loaded, err := bundle.Load(bundlesDir, "mixed-bundle")
+	if err != nil {
+		t.Fatalf("Load() error: %v", err)
+	}
+	if len(loaded.Skills) != 1 {
+		t.Fatalf("Skills count = %d, want 1", len(loaded.Skills))
+	}
+	if len(loaded.Commands) != 1 {
+		t.Fatalf("Commands count = %d, want 1", len(loaded.Commands))
+	}
+}
