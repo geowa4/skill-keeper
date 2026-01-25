@@ -173,6 +173,9 @@ func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir st
 	var bundleCommandPaths []string
 	var bundleCommandNames []string
 
+	// Track bundle MCP server names (to resolve later with all available servers)
+	var bundleMCPServerNames []string
+
 	// Handle --bundle flags
 	for _, bundleName := range bundleNames {
 		b, err := bundle.Load(bundlesDir, bundleName)
@@ -180,8 +183,8 @@ func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir st
 			return fmt.Errorf("bundle '%s' not found", bundleName)
 		}
 
-		if len(b.Skills) == 0 && len(b.Commands) == 0 {
-			return fmt.Errorf("bundle '%s' has no skills or commands defined", bundleName)
+		if len(b.Skills) == 0 && len(b.Commands) == 0 && len(b.MCPServers) == 0 {
+			return fmt.Errorf("bundle '%s' has no skills, commands, or MCP servers defined", bundleName)
 		}
 
 		// Verify all skills exist before linking any
@@ -203,6 +206,9 @@ func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir st
 			bundleCommandPaths = append(bundleCommandPaths, path)
 			bundleCommandNames = append(bundleCommandNames, bundle.CommandName(b.Commands[i]))
 		}
+
+		// Collect MCP server names from bundle (resolve later with all available servers)
+		bundleMCPServerNames = append(bundleMCPServerNames, b.MCPServers...)
 	}
 
 	// Handle --plugin flag
@@ -274,8 +280,8 @@ func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir st
 		}
 	}
 
-	// Handle --mcp flags
-	if len(mcpNames) > 0 {
+	// Handle --mcp flags and bundle MCP servers
+	if len(mcpNames) > 0 || len(bundleMCPServerNames) > 0 {
 		// Load all MCP servers from plugins and user config
 		allServers, conflicts, err := mcp.LoadAllServers(pluginsDir)
 		if err != nil {
@@ -288,13 +294,32 @@ func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir st
 				c.Name, c.NewServer.Source, c.OldServer.Source)
 		}
 
-		// Resolve each requested MCP server name
+		// Resolve each requested MCP server name from --mcp flags
 		for _, mcpName := range mcpNames {
 			server, found := findMCPServerByName(allServers, mcpName)
 			if !found {
 				return fmt.Errorf("MCP server '%s' not found", mcpName)
 			}
 			mcpServersToLink = append(mcpServersToLink, server)
+		}
+
+		// Resolve MCP servers from bundles
+		for _, mcpName := range bundleMCPServerNames {
+			server, found := findMCPServerByName(allServers, mcpName)
+			if !found {
+				return fmt.Errorf("MCP server '%s' not found (from bundle)", mcpName)
+			}
+			// Avoid duplicates if same server specified in both --mcp and bundle
+			alreadyAdded := false
+			for _, existing := range mcpServersToLink {
+				if existing.Name == server.Name {
+					alreadyAdded = true
+					break
+				}
+			}
+			if !alreadyAdded {
+				mcpServersToLink = append(mcpServersToLink, server)
+			}
 		}
 	}
 

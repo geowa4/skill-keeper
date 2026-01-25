@@ -581,3 +581,345 @@ func TestFindMCPServerByName_Empty(t *testing.T) {
 		t.Error("expected not to find anything in empty list")
 	}
 }
+
+// setupLinkTestPluginsWithMCPAndSkills creates a test plugins directory with both skills and MCP servers
+func setupLinkTestPluginsWithMCPAndSkills(t *testing.T) string {
+	t.Helper()
+	pluginsDir := t.TempDir()
+
+	repoPath := filepath.Join(pluginsDir, "test-repo")
+	for _, dir := range []string{
+		filepath.Join(repoPath, ".git"),
+		filepath.Join(repoPath, ".claude-plugin"),
+		filepath.Join(repoPath, "skills", "pdf"),
+		filepath.Join(repoPath, "skills", "commands"),
+	} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	marketplace := `{
+		"name": "test-repo",
+		"owner": {"name": "Test", "email": "test@example.com"},
+		"plugins": [{"name": "test-plugin", "description": "Test", "source": "./skills", "skills": ["./pdf"]}]
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath, "skills", "pdf", "SKILL.md"), []byte("# PDF\n\nPDF tools"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath, "skills", "commands", "review.md"), []byte("# Review\n\nReview code"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	mcpServers := `{
+		"mcpServers": {
+			"github-tools": {
+				"type": "http",
+				"url": "https://api.github.com/mcp"
+			},
+			"slack-bot": {
+				"type": "stdio",
+				"command": "slack-mcp",
+				"args": ["--token", "xxx"]
+			}
+		}
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "mcp-servers.json"), []byte(mcpServers), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	return pluginsDir
+}
+
+func TestRunLinkNonInteractive_BundleWithMCPServers(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithMCPAndSkills(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	mcpTargetDir := t.TempDir()
+
+	// Set up bundles directory via XDG_CONFIG_HOME
+	configHome := t.TempDir()
+	bundlesDir := filepath.Join(configHome, "skill-keeper", "bundles")
+	if err := os.MkdirAll(bundlesDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+
+	// Create a bundle with MCP servers
+	bundleContent := `name: test-bundle
+description: Test bundle with MCP servers
+skills:
+  - test-repo/skills/pdf
+mcpServers:
+  - github-tools
+`
+	if err := os.WriteFile(filepath.Join(bundlesDir, "test-bundle.yaml"), []byte(bundleContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, nil, []string{"test-bundle"}, "", "", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify skill was linked
+	if _, err := os.Readlink(filepath.Join(linkDir, "pdf")); err != nil {
+		t.Errorf("expected skill link to exist, got error: %v", err)
+	}
+
+	// Verify .mcp.json was created with the bundle's MCP server
+	mcpPath := filepath.Join(mcpTargetDir, ".mcp.json")
+	data, err := os.ReadFile(mcpPath)
+	if err != nil {
+		t.Fatalf("expected .mcp.json to exist, got error: %v", err)
+	}
+	content := string(data)
+	if !contains(content, "github-tools") {
+		t.Errorf("expected .mcp.json to contain 'github-tools', got: %s", content)
+	}
+}
+
+func TestRunLinkNonInteractive_BundleWithMultipleMCPServers(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithMCPAndSkills(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	mcpTargetDir := t.TempDir()
+
+	// Set up bundles directory via XDG_CONFIG_HOME
+	configHome := t.TempDir()
+	bundlesDir := filepath.Join(configHome, "skill-keeper", "bundles")
+	if err := os.MkdirAll(bundlesDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+
+	// Create a bundle with multiple MCP servers
+	bundleContent := `name: multi-mcp-bundle
+description: Bundle with multiple MCP servers
+skills: []
+mcpServers:
+  - github-tools
+  - slack-bot
+`
+	if err := os.WriteFile(filepath.Join(bundlesDir, "multi-mcp-bundle.yaml"), []byte(bundleContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, nil, []string{"multi-mcp-bundle"}, "", "", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify .mcp.json was created with both MCP servers
+	mcpPath := filepath.Join(mcpTargetDir, ".mcp.json")
+	data, err := os.ReadFile(mcpPath)
+	if err != nil {
+		t.Fatalf("expected .mcp.json to exist, got error: %v", err)
+	}
+	content := string(data)
+	if !contains(content, "github-tools") {
+		t.Errorf("expected .mcp.json to contain 'github-tools', got: %s", content)
+	}
+	if !contains(content, "slack-bot") {
+		t.Errorf("expected .mcp.json to contain 'slack-bot', got: %s", content)
+	}
+}
+
+func TestRunLinkNonInteractive_BundleMCPServerNotFound(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithMCPAndSkills(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	mcpTargetDir := t.TempDir()
+
+	// Set up bundles directory via XDG_CONFIG_HOME
+	configHome := t.TempDir()
+	bundlesDir := filepath.Join(configHome, "skill-keeper", "bundles")
+	if err := os.MkdirAll(bundlesDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+
+	// Create a bundle with a nonexistent MCP server
+	bundleContent := `name: bad-mcp-bundle
+description: Bundle with nonexistent MCP server
+skills: []
+mcpServers:
+  - nonexistent-server
+`
+	if err := os.WriteFile(filepath.Join(bundlesDir, "bad-mcp-bundle.yaml"), []byte(bundleContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, nil, []string{"bad-mcp-bundle"}, "", "", false)
+	if err == nil {
+		t.Fatal("expected error for nonexistent MCP server in bundle, got nil")
+	}
+	if !contains(err.Error(), "MCP server 'nonexistent-server' not found") {
+		t.Errorf("expected 'MCP server not found' error, got: %v", err)
+	}
+}
+
+func TestRunLinkNonInteractive_BundleOnlyMCPServers(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithMCPAndSkills(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	mcpTargetDir := t.TempDir()
+
+	// Set up bundles directory via XDG_CONFIG_HOME
+	configHome := t.TempDir()
+	bundlesDir := filepath.Join(configHome, "skill-keeper", "bundles")
+	if err := os.MkdirAll(bundlesDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+
+	// Create a bundle with ONLY MCP servers (no skills/commands)
+	bundleContent := `name: mcp-only-bundle
+description: Bundle with only MCP servers
+mcpServers:
+  - github-tools
+`
+	if err := os.WriteFile(filepath.Join(bundlesDir, "mcp-only-bundle.yaml"), []byte(bundleContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, nil, []string{"mcp-only-bundle"}, "", "", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify .mcp.json was created
+	mcpPath := filepath.Join(mcpTargetDir, ".mcp.json")
+	data, err := os.ReadFile(mcpPath)
+	if err != nil {
+		t.Fatalf("expected .mcp.json to exist, got error: %v", err)
+	}
+	if !contains(string(data), "github-tools") {
+		t.Errorf("expected .mcp.json to contain 'github-tools'")
+	}
+}
+
+func TestRunLinkNonInteractive_BundleMCPWithExplicitMCP(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithMCPAndSkills(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	mcpTargetDir := t.TempDir()
+
+	// Set up bundles directory via XDG_CONFIG_HOME
+	configHome := t.TempDir()
+	bundlesDir := filepath.Join(configHome, "skill-keeper", "bundles")
+	if err := os.MkdirAll(bundlesDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+
+	// Create a bundle with one MCP server
+	bundleContent := `name: partial-mcp-bundle
+description: Bundle with one MCP server
+mcpServers:
+  - github-tools
+`
+	if err := os.WriteFile(filepath.Join(bundlesDir, "partial-mcp-bundle.yaml"), []byte(bundleContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Link both bundle and explicit --mcp flag
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, []string{"slack-bot"}, []string{"partial-mcp-bundle"}, "", "", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify .mcp.json was created with both servers
+	mcpPath := filepath.Join(mcpTargetDir, ".mcp.json")
+	data, err := os.ReadFile(mcpPath)
+	if err != nil {
+		t.Fatalf("expected .mcp.json to exist, got error: %v", err)
+	}
+	content := string(data)
+	if !contains(content, "github-tools") {
+		t.Errorf("expected .mcp.json to contain 'github-tools' from bundle, got: %s", content)
+	}
+	if !contains(content, "slack-bot") {
+		t.Errorf("expected .mcp.json to contain 'slack-bot' from --mcp flag, got: %s", content)
+	}
+}
+
+func TestRunLinkNonInteractive_BundleMCPDuplicateWithExplicitMCP(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithMCPAndSkills(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	mcpTargetDir := t.TempDir()
+
+	// Set up bundles directory via XDG_CONFIG_HOME
+	configHome := t.TempDir()
+	bundlesDir := filepath.Join(configHome, "skill-keeper", "bundles")
+	if err := os.MkdirAll(bundlesDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+
+	// Create a bundle with github-tools
+	bundleContent := `name: dup-mcp-bundle
+description: Bundle with github-tools
+mcpServers:
+  - github-tools
+`
+	if err := os.WriteFile(filepath.Join(bundlesDir, "dup-mcp-bundle.yaml"), []byte(bundleContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Link same MCP server via both bundle and explicit --mcp flag (should dedupe)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, []string{"github-tools"}, []string{"dup-mcp-bundle"}, "", "", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify .mcp.json was created (no error from duplicate)
+	mcpPath := filepath.Join(mcpTargetDir, ".mcp.json")
+	data, err := os.ReadFile(mcpPath)
+	if err != nil {
+		t.Fatalf("expected .mcp.json to exist, got error: %v", err)
+	}
+	if !contains(string(data), "github-tools") {
+		t.Errorf("expected .mcp.json to contain 'github-tools'")
+	}
+}
+
+func TestRunLinkNonInteractive_BundleMCPDryRun(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithMCPAndSkills(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	mcpTargetDir := t.TempDir()
+
+	// Set up bundles directory via XDG_CONFIG_HOME
+	configHome := t.TempDir()
+	bundlesDir := filepath.Join(configHome, "skill-keeper", "bundles")
+	if err := os.MkdirAll(bundlesDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+
+	// Create a bundle with MCP servers
+	bundleContent := `name: dryrun-bundle
+description: Bundle for dry-run test
+mcpServers:
+  - github-tools
+`
+	if err := os.WriteFile(filepath.Join(bundlesDir, "dryrun-bundle.yaml"), []byte(bundleContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, nil, []string{"dryrun-bundle"}, "", "", true)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify .mcp.json was NOT created in dry-run mode
+	mcpPath := filepath.Join(mcpTargetDir, ".mcp.json")
+	if _, err := os.Stat(mcpPath); err == nil {
+		t.Error("expected no .mcp.json in dry-run mode")
+	}
+}
