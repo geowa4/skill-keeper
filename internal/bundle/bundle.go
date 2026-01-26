@@ -167,3 +167,25 @@ func ResolveHooks(b Bundle, allHooks []plugin.Hook) []plugin.Hook {
 	}
 	return result
 }
+
+// ResolveLSPServers takes a bundle and all available LSP servers and returns
+// the servers that match the bundle's LSPServers names.
+func ResolveLSPServers(b Bundle, allServers []plugin.LSPServer) []plugin.LSPServer {
+	if len(b.LSPServers) == 0 {
+		return nil
+	}
+
+	// Build a lookup map for efficient matching
+	serverMap := make(map[string]plugin.LSPServer)
+	for _, server := range allServers {
+		serverMap[server.Name] = server
+	}
+
+	var result []plugin.LSPServer
+	for _, name := range b.LSPServers {
+		if server, ok := serverMap[name]; ok {
+			result = append(result, server)
+		}
+	}
+	return result
+}

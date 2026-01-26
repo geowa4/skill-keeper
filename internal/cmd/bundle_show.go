@@ -64,5 +64,11 @@ func runBundleShow(cmd *cobra.Command, args []string) error {
 		fmt.Printf("  %s\n", name)
 	}
 
+	fmt.Println()
+	fmt.Printf("LSP Servers (%d):\n", len(b.LSPServers))
+	for _, name := range b.LSPServers {
+		fmt.Printf("  %s\n", name)
+	}
+
 	return nil
 }

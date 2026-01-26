@@ -9,4 +9,5 @@ type Bundle struct {
 	MCPServers  []string `yaml:"mcpServers,omitempty"`  // MCP server names to include
 	Agents      []string `yaml:"agents,omitempty"`      // Format: repo-name/path/to/agent.md
 	Hooks       []string `yaml:"hooks,omitempty"`       // Format: repo-name (references all hooks from that repo)
+	LSPServers  []string `yaml:"lspServers,omitempty"`  // LSP server names to include
 }

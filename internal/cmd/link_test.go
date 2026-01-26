@@ -201,8 +201,10 @@ func TestRunLinkNonInteractive_SingleSkill(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", []string{"pdf"}, nil, nil, nil, nil, nil, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, []string{"pdf"}, nil, nil, nil, nil, nil, nil, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -220,8 +222,10 @@ func TestRunLinkNonInteractive_SingleCommand(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, []string{"review"}, nil, nil, nil, nil, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, []string{"review"}, nil, nil, nil, nil, nil, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -239,8 +243,10 @@ func TestRunLinkNonInteractive_MultipleSkillsAndCommands(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", []string{"pdf", "docx"}, []string{"review", "test"}, nil, nil, nil, nil, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, []string{"pdf", "docx"}, []string{"review", "test"}, nil, nil, nil, nil, nil, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -268,8 +274,10 @@ func TestRunLinkNonInteractive_Plugin(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, nil, nil, "test-plugin", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, nil, nil, nil, "test-plugin", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -297,8 +305,10 @@ func TestRunLinkNonInteractive_PluginNotFound(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, nil, nil, "nonexistent", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, nil, nil, nil, "nonexistent", "", "local", false)
 	if err == nil {
 		t.Fatal("expected error for nonexistent plugin, got nil")
 	}
@@ -313,8 +323,10 @@ func TestRunLinkNonInteractive_SkillNotFound(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", []string{"nonexistent"}, nil, nil, nil, nil, nil, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, []string{"nonexistent"}, nil, nil, nil, nil, nil, nil, "", "", "local", false)
 	if err == nil {
 		t.Fatal("expected error for nonexistent skill, got nil")
 	}
@@ -329,8 +341,10 @@ func TestRunLinkNonInteractive_CommandNotFound(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, []string{"nonexistent"}, nil, nil, nil, nil, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, []string{"nonexistent"}, nil, nil, nil, nil, nil, "", "", "local", false)
 	if err == nil {
 		t.Fatal("expected error for nonexistent command, got nil")
 	}
@@ -345,8 +359,10 @@ func TestRunLinkNonInteractive_DryRun(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", []string{"pdf"}, []string{"review"}, nil, nil, nil, nil, "", "", "local", true)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, []string{"pdf"}, []string{"review"}, nil, nil, nil, nil, nil, "", "", "local", true)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -412,8 +428,10 @@ func TestRunLinkNonInteractive_SingleMCPServer(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, []string{"github-tools"}, nil, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, []string{"github-tools"}, nil, nil, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -441,8 +459,10 @@ func TestRunLinkNonInteractive_MultipleMCPServers(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, []string{"github-tools", "local-server"}, nil, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, []string{"github-tools", "local-server"}, nil, nil, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -469,8 +489,10 @@ func TestRunLinkNonInteractive_MCPServerNotFound(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, []string{"nonexistent"}, nil, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, []string{"nonexistent"}, nil, nil, "", "", "local", false)
 	if err == nil {
 		t.Fatal("expected error for nonexistent MCP server, got nil")
 	}
@@ -485,8 +507,10 @@ func TestRunLinkNonInteractive_MCPServerDryRun(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, []string{"github-tools"}, nil, "", "", "local", true)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, []string{"github-tools"}, nil, nil, "", "", "local", true)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -538,8 +562,10 @@ func TestRunLinkNonInteractive_MixedSkillsCommandsMCP(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", []string{"pdf"}, []string{"review"}, nil, nil, []string{"github-tools"}, nil, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, []string{"pdf"}, []string{"review"}, nil, nil, []string{"github-tools"}, nil, nil, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -653,6 +679,8 @@ func TestRunLinkNonInteractive_BundleWithMCPServers(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
 	// Set up bundles directory via XDG_CONFIG_HOME
 	configHome := t.TempDir()
@@ -674,7 +702,7 @@ mcpServers:
 		t.Fatal(err)
 	}
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, nil, []string{"test-bundle"}, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, nil, nil, []string{"test-bundle"}, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -702,6 +730,8 @@ func TestRunLinkNonInteractive_BundleWithMultipleMCPServers(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
 	// Set up bundles directory via XDG_CONFIG_HOME
 	configHome := t.TempDir()
@@ -723,7 +753,7 @@ mcpServers:
 		t.Fatal(err)
 	}
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, nil, []string{"multi-mcp-bundle"}, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, nil, nil, []string{"multi-mcp-bundle"}, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -749,6 +779,8 @@ func TestRunLinkNonInteractive_BundleMCPServerNotFound(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
 	// Set up bundles directory via XDG_CONFIG_HOME
 	configHome := t.TempDir()
@@ -769,7 +801,7 @@ mcpServers:
 		t.Fatal(err)
 	}
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, nil, []string{"bad-mcp-bundle"}, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, nil, nil, []string{"bad-mcp-bundle"}, "", "", "local", false)
 	if err == nil {
 		t.Fatal("expected error for nonexistent MCP server in bundle, got nil")
 	}
@@ -784,6 +816,8 @@ func TestRunLinkNonInteractive_BundleOnlyMCPServers(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
 	// Set up bundles directory via XDG_CONFIG_HOME
 	configHome := t.TempDir()
@@ -803,7 +837,7 @@ mcpServers:
 		t.Fatal(err)
 	}
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, nil, []string{"mcp-only-bundle"}, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, nil, nil, []string{"mcp-only-bundle"}, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -825,6 +859,8 @@ func TestRunLinkNonInteractive_BundleMCPWithExplicitMCP(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
 	// Set up bundles directory via XDG_CONFIG_HOME
 	configHome := t.TempDir()
@@ -845,7 +881,7 @@ mcpServers:
 	}
 
 	// Link both bundle and explicit --mcp flag
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, []string{"slack-bot"}, []string{"partial-mcp-bundle"}, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, []string{"slack-bot"}, nil, []string{"partial-mcp-bundle"}, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -871,6 +907,8 @@ func TestRunLinkNonInteractive_BundleMCPDuplicateWithExplicitMCP(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
 	// Set up bundles directory via XDG_CONFIG_HOME
 	configHome := t.TempDir()
@@ -891,7 +929,7 @@ mcpServers:
 	}
 
 	// Link same MCP server via both bundle and explicit --mcp flag (should dedupe)
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, []string{"github-tools"}, []string{"dup-mcp-bundle"}, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, []string{"github-tools"}, nil, []string{"dup-mcp-bundle"}, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -913,6 +951,8 @@ func TestRunLinkNonInteractive_BundleMCPDryRun(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
 	// Set up bundles directory via XDG_CONFIG_HOME
 	configHome := t.TempDir()
@@ -932,7 +972,7 @@ mcpServers:
 		t.Fatal(err)
 	}
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, nil, []string{"dryrun-bundle"}, "", "", "local", true)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, nil, nil, []string{"dryrun-bundle"}, "", "", "local", true)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -1135,8 +1175,10 @@ func TestRunLinkNonInteractive_SingleAgent(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, []string{"researcher"}, nil, nil, nil, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, []string{"researcher"}, nil, nil, nil, nil, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -1154,8 +1196,10 @@ func TestRunLinkNonInteractive_MultipleAgents(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, []string{"researcher", "coder"}, nil, nil, nil, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, []string{"researcher", "coder"}, nil, nil, nil, nil, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -1175,8 +1219,10 @@ func TestRunLinkNonInteractive_AgentNotFound(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, []string{"nonexistent"}, nil, nil, nil, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, []string{"nonexistent"}, nil, nil, nil, nil, "", "", "local", false)
 	if err == nil {
 		t.Fatal("expected error for nonexistent agent, got nil")
 	}
@@ -1191,8 +1237,10 @@ func TestRunLinkNonInteractive_AgentDryRun(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, []string{"researcher"}, nil, nil, nil, "", "", "local", true)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, []string{"researcher"}, nil, nil, nil, nil, "", "", "local", true)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -1220,8 +1268,10 @@ func TestRunLinkNonInteractive_MixedSkillsCommandsAgents(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", []string{"pdf"}, []string{"review"}, []string{"researcher"}, nil, nil, nil, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, []string{"pdf"}, []string{"review"}, []string{"researcher"}, nil, nil, nil, nil, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -1249,8 +1299,10 @@ func TestRunLinkNonInteractive_PluginWithAgents(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, nil, nil, "test-plugin", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, nil, nil, nil, "test-plugin", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -1275,6 +1327,8 @@ func TestRunLinkNonInteractive_BundleWithAgents(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
 	// Set up bundles directory via XDG_CONFIG_HOME
 	configHome := t.TempDir()
@@ -1297,7 +1351,7 @@ agents:
 		t.Fatal(err)
 	}
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, nil, []string{"agent-bundle"}, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, nil, nil, []string{"agent-bundle"}, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -1386,9 +1440,10 @@ func TestRunLinkNonInteractive_SingleHooksRepo(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
 	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, hooksTargetDir, nil, nil, nil, []string{"test-repo"}, nil, nil, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, []string{"test-repo"}, nil, nil, nil, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -1419,9 +1474,10 @@ func TestRunLinkNonInteractive_HooksSharedScope(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
 	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, hooksTargetDir, nil, nil, nil, []string{"test-repo"}, nil, nil, "", "", "shared", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, []string{"test-repo"}, nil, nil, nil, "", "", "shared", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -1452,9 +1508,10 @@ func TestRunLinkNonInteractive_HooksRepoNotFound(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
 	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, hooksTargetDir, nil, nil, nil, []string{"nonexistent-repo"}, nil, nil, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, []string{"nonexistent-repo"}, nil, nil, nil, "", "", "local", false)
 	if err == nil {
 		t.Fatal("expected error for nonexistent hooks repo, got nil")
 	}
@@ -1469,9 +1526,10 @@ func TestRunLinkNonInteractive_HooksDryRun(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
 	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, hooksTargetDir, nil, nil, nil, []string{"test-repo"}, nil, nil, "", "", "local", true)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, []string{"test-repo"}, nil, nil, nil, "", "", "local", true)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -1489,9 +1547,10 @@ func TestRunLinkNonInteractive_MixedSkillsAndHooks(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
 	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, hooksTargetDir, []string{"pdf"}, nil, nil, []string{"test-repo"}, nil, nil, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, []string{"pdf"}, nil, nil, []string{"test-repo"}, nil, nil, nil, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -1518,6 +1577,7 @@ func TestRunLinkNonInteractive_BundleWithHooks(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
 	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
 	// Set up bundles directory via XDG_CONFIG_HOME
@@ -1540,7 +1600,7 @@ hooks:
 		t.Fatal(err)
 	}
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, hooksTargetDir, nil, nil, nil, nil, nil, []string{"hooks-bundle"}, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, nil, nil, []string{"hooks-bundle"}, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -1567,6 +1627,7 @@ func TestRunLinkNonInteractive_BundleOnlyHooks(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
 	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
 	// Set up bundles directory via XDG_CONFIG_HOME
@@ -1587,7 +1648,7 @@ hooks:
 		t.Fatal(err)
 	}
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, hooksTargetDir, nil, nil, nil, nil, nil, []string{"hooks-only-bundle"}, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, nil, nil, []string{"hooks-only-bundle"}, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -1630,6 +1691,7 @@ func TestRunLinkNonInteractive_BundleHooksWithExplicitHooks(t *testing.T) {
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
 	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
 
 	// Set up bundles directory via XDG_CONFIG_HOME
@@ -1651,7 +1713,7 @@ hooks:
 	}
 
 	// Link both bundle and explicit --hooks flag
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, hooksTargetDir, nil, nil, nil, []string{"other-repo"}, nil, []string{"partial-hooks-bundle"}, "", "", "local", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, []string{"other-repo"}, nil, nil, []string{"partial-hooks-bundle"}, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -1668,5 +1730,457 @@ hooks:
 	}
 	if !contains(content, "PostToolUse") {
 		t.Errorf("expected settings.local.json to contain 'PostToolUse' from --hooks flag, got: %s", content)
+	}
+}
+
+// --- LSP Server Tests ---
+
+func setupLinkTestPluginsWithLSP(t *testing.T) string {
+	t.Helper()
+	pluginsDir := t.TempDir()
+
+	repoPath := filepath.Join(pluginsDir, "test-repo")
+	for _, dir := range []string{
+		filepath.Join(repoPath, ".git"),
+		filepath.Join(repoPath, ".claude-plugin"),
+		filepath.Join(repoPath, "skills", "pdf"),
+	} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	marketplace := `{
+		"name": "test-repo",
+		"owner": {"name": "Test", "email": "test@example.com"},
+		"plugins": [
+			{
+				"name": "test-plugin",
+				"description": "Test plugin",
+				"source": "./skills",
+				"skills": ["./pdf"]
+			}
+		]
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath, "skills", "pdf", "SKILL.md"), []byte("# PDF\n\nPDF tools"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	lspServers := `{
+		"go": {
+			"command": "gopls",
+			"args": ["serve"],
+			"extensionToLanguage": {".go": "go"}
+		},
+		"python": {
+			"command": "pyright-langserver",
+			"args": ["--stdio"],
+			"extensionToLanguage": {".py": "python"}
+		}
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".lsp.json"), []byte(lspServers), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	return pluginsDir
+}
+
+func TestRunLinkNonInteractive_SingleLSPServer(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithLSP(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
+	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, nil, []string{"go"}, nil, "", "", "local", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify .lsp.json was created
+	lspPath := filepath.Join(lspTargetDir, ".lsp.json")
+	data, err := os.ReadFile(lspPath)
+	if err != nil {
+		t.Fatalf("expected .lsp.json to exist, got error: %v", err)
+	}
+
+	// Verify content includes the server
+	content := string(data)
+	if !contains(content, "go") {
+		t.Errorf("expected .lsp.json to contain 'go', got: %s", content)
+	}
+	if !contains(content, "gopls") {
+		t.Errorf("expected .lsp.json to contain 'gopls', got: %s", content)
+	}
+}
+
+func TestRunLinkNonInteractive_MultipleLSPServers(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithLSP(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
+	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, nil, []string{"go", "python"}, nil, "", "", "local", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify .lsp.json was created with both servers
+	lspPath := filepath.Join(lspTargetDir, ".lsp.json")
+	data, err := os.ReadFile(lspPath)
+	if err != nil {
+		t.Fatalf("expected .lsp.json to exist, got error: %v", err)
+	}
+
+	content := string(data)
+	if !contains(content, "go") {
+		t.Errorf("expected .lsp.json to contain 'go', got: %s", content)
+	}
+	if !contains(content, "python") {
+		t.Errorf("expected .lsp.json to contain 'python', got: %s", content)
+	}
+}
+
+func TestRunLinkNonInteractive_LSPServerNotFound(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithLSP(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
+	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, nil, []string{"nonexistent"}, nil, "", "", "local", false)
+	if err == nil {
+		t.Fatal("expected error for nonexistent LSP server, got nil")
+	}
+	if !contains(err.Error(), "LSP server 'nonexistent' not found") {
+		t.Errorf("expected 'LSP server not found' error, got: %v", err)
+	}
+}
+
+func TestRunLinkNonInteractive_LSPServerDryRun(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithLSP(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
+	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, nil, []string{"go"}, nil, "", "", "local", true)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify .lsp.json was NOT created in dry-run mode
+	lspPath := filepath.Join(lspTargetDir, ".lsp.json")
+	if _, err := os.Stat(lspPath); err == nil {
+		t.Error("expected no .lsp.json in dry-run mode")
+	}
+}
+
+func TestRunLinkNonInteractive_MixedSkillsCommandsLSP(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithLSP(t)
+
+	// Add a command to the existing test repo
+	commandsDir := filepath.Join(pluginsDir, "test-repo", "skills", "commands")
+	if err := os.MkdirAll(commandsDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(commandsDir, "review.md"), []byte("# Review\n\nReview code"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
+	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, []string{"pdf"}, []string{"review"}, nil, nil, nil, []string{"go"}, nil, "", "", "local", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify skill was linked
+	if _, err := os.Readlink(filepath.Join(linkDir, "pdf")); err != nil {
+		t.Errorf("expected skill link to exist, got error: %v", err)
+	}
+
+	// Verify command was linked
+	if _, err := os.Readlink(filepath.Join(commandsLinkDir, "review.md")); err != nil {
+		t.Errorf("expected command link to exist, got error: %v", err)
+	}
+
+	// Verify .lsp.json was created
+	data, err := os.ReadFile(filepath.Join(lspTargetDir, ".lsp.json"))
+	if err != nil {
+		t.Fatalf("expected .lsp.json to exist, got error: %v", err)
+	}
+	if !contains(string(data), "go") {
+		t.Errorf("expected .lsp.json to contain 'go'")
+	}
+}
+
+func TestRunLinkNonInteractive_BundleWithLSPServers(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithLSP(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
+	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
+
+	// Set up bundles directory via XDG_CONFIG_HOME
+	configHome := t.TempDir()
+	bundlesDir := filepath.Join(configHome, "skill-keeper", "bundles")
+	if err := os.MkdirAll(bundlesDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+
+	// Create a bundle with LSP servers
+	bundleContent := `name: lsp-bundle
+description: Bundle with LSP servers
+skills:
+  - test-repo/skills/pdf
+lspServers:
+  - go
+`
+	if err := os.WriteFile(filepath.Join(bundlesDir, "lsp-bundle.yaml"), []byte(bundleContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, nil, nil, []string{"lsp-bundle"}, "", "", "local", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify skill was linked
+	if _, err := os.Readlink(filepath.Join(linkDir, "pdf")); err != nil {
+		t.Errorf("expected skill link to exist, got error: %v", err)
+	}
+
+	// Verify .lsp.json was created with the bundle's LSP server
+	lspPath := filepath.Join(lspTargetDir, ".lsp.json")
+	data, err := os.ReadFile(lspPath)
+	if err != nil {
+		t.Fatalf("expected .lsp.json to exist, got error: %v", err)
+	}
+	content := string(data)
+	if !contains(content, "go") {
+		t.Errorf("expected .lsp.json to contain 'go', got: %s", content)
+	}
+}
+
+func TestRunLinkNonInteractive_BundleOnlyLSPServers(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithLSP(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
+	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
+
+	// Set up bundles directory via XDG_CONFIG_HOME
+	configHome := t.TempDir()
+	bundlesDir := filepath.Join(configHome, "skill-keeper", "bundles")
+	if err := os.MkdirAll(bundlesDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+
+	// Create a bundle with ONLY LSP servers (no skills/commands)
+	bundleContent := `name: lsp-only-bundle
+description: Bundle with only LSP servers
+lspServers:
+  - go
+  - python
+`
+	if err := os.WriteFile(filepath.Join(bundlesDir, "lsp-only-bundle.yaml"), []byte(bundleContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, nil, nil, []string{"lsp-only-bundle"}, "", "", "local", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify .lsp.json was created
+	lspPath := filepath.Join(lspTargetDir, ".lsp.json")
+	data, err := os.ReadFile(lspPath)
+	if err != nil {
+		t.Fatalf("expected .lsp.json to exist, got error: %v", err)
+	}
+	content := string(data)
+	if !contains(content, "go") {
+		t.Errorf("expected .lsp.json to contain 'go'")
+	}
+	if !contains(content, "python") {
+		t.Errorf("expected .lsp.json to contain 'python'")
+	}
+}
+
+func TestRunLinkNonInteractive_BundleLSPWithExplicitLSP(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithLSP(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
+	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
+
+	// Set up bundles directory via XDG_CONFIG_HOME
+	configHome := t.TempDir()
+	bundlesDir := filepath.Join(configHome, "skill-keeper", "bundles")
+	if err := os.MkdirAll(bundlesDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+
+	// Create a bundle with one LSP server
+	bundleContent := `name: partial-lsp-bundle
+description: Bundle with one LSP server
+lspServers:
+  - go
+`
+	if err := os.WriteFile(filepath.Join(bundlesDir, "partial-lsp-bundle.yaml"), []byte(bundleContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Link both bundle and explicit --lsp flag
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, nil, []string{"python"}, []string{"partial-lsp-bundle"}, "", "", "local", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify .lsp.json was created with both servers
+	lspPath := filepath.Join(lspTargetDir, ".lsp.json")
+	data, err := os.ReadFile(lspPath)
+	if err != nil {
+		t.Fatalf("expected .lsp.json to exist, got error: %v", err)
+	}
+	content := string(data)
+	if !contains(content, "go") {
+		t.Errorf("expected .lsp.json to contain 'go' from bundle, got: %s", content)
+	}
+	if !contains(content, "python") {
+		t.Errorf("expected .lsp.json to contain 'python' from --lsp flag, got: %s", content)
+	}
+}
+
+func TestRunLinkNonInteractive_BundleLSPServerNotFound(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithLSP(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
+	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
+
+	// Set up bundles directory via XDG_CONFIG_HOME
+	configHome := t.TempDir()
+	bundlesDir := filepath.Join(configHome, "skill-keeper", "bundles")
+	if err := os.MkdirAll(bundlesDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+
+	// Create a bundle with a nonexistent LSP server
+	bundleContent := `name: bad-lsp-bundle
+description: Bundle with nonexistent LSP server
+lspServers:
+  - nonexistent-server
+`
+	if err := os.WriteFile(filepath.Join(bundlesDir, "bad-lsp-bundle.yaml"), []byte(bundleContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, nil, nil, []string{"bad-lsp-bundle"}, "", "", "local", false)
+	if err == nil {
+		t.Fatal("expected error for nonexistent LSP server in bundle, got nil")
+	}
+	if !contains(err.Error(), "LSP server 'nonexistent-server' not found") {
+		t.Errorf("expected 'LSP server not found' error, got: %v", err)
+	}
+}
+
+func TestRunLinkNonInteractive_BundleLSPDryRun(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithLSP(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
+	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
+
+	// Set up bundles directory via XDG_CONFIG_HOME
+	configHome := t.TempDir()
+	bundlesDir := filepath.Join(configHome, "skill-keeper", "bundles")
+	if err := os.MkdirAll(bundlesDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+
+	// Create a bundle with LSP servers
+	bundleContent := `name: dryrun-lsp-bundle
+description: Bundle for dry-run test
+lspServers:
+  - go
+`
+	if err := os.WriteFile(filepath.Join(bundlesDir, "dryrun-lsp-bundle.yaml"), []byte(bundleContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, nil, nil, nil, nil, nil, nil, []string{"dryrun-lsp-bundle"}, "", "", "local", true)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify .lsp.json was NOT created in dry-run mode
+	lspPath := filepath.Join(lspTargetDir, ".lsp.json")
+	if _, err := os.Stat(lspPath); err == nil {
+		t.Error("expected no .lsp.json in dry-run mode")
+	}
+}
+
+func TestFindLSPServerByName(t *testing.T) {
+	servers := []plugin.LSPServer{
+		{Name: "go", Command: "gopls"},
+		{Name: "python", Command: "pyright-langserver"},
+	}
+
+	// Test found
+	server, found := findLSPServerByName(servers, "go")
+	if !found {
+		t.Error("expected to find go")
+	}
+	if server.Name != "go" {
+		t.Errorf("expected name 'go', got '%s'", server.Name)
+	}
+
+	// Test not found
+	_, found = findLSPServerByName(servers, "nonexistent")
+	if found {
+		t.Error("expected not to find nonexistent server")
+	}
+}
+
+func TestFindLSPServerByName_Empty(t *testing.T) {
+	servers := []plugin.LSPServer{}
+
+	_, found := findLSPServerByName(servers, "anything")
+	if found {
+		t.Error("expected not to find anything in empty list")
 	}
 }

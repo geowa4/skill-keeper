@@ -29,12 +29,15 @@ func DiscoverSkills(pluginsDir string) ([]Repository, error) {
 
 		// Parse MCP servers (optional, may not exist)
 		mcpServers, _ := ParseMCPServers(repoPath)
+		// Parse LSP servers (optional, may not exist)
+		lspServers, _ := ParseLSPServers(repoPath)
 
 		repo := Repository{
 			Name:        filepath.Base(repoPath),
 			Path:        repoPath,
 			Marketplace: marketplace,
 			MCPServers:  mcpServers,
+			LSPServers:  lspServers,
 		}
 		// Resolve agents for this repository
 		repo.Agents = ResolveAgents(repo)

@@ -22,12 +22,13 @@ type NodeType int
 const (
 	NodeTypeRepo NodeType = iota
 	NodeTypePlugin
-	NodeTypeCategory // "Skills", "Commands", "Agents", "Hooks", or "MCP Servers"
+	NodeTypeCategory // "Skills", "Commands", "Agents", "Hooks", "MCP Servers", or "LSP Servers"
 	NodeTypeSkill
 	NodeTypeCommand
 	NodeTypeMCPServer
 	NodeTypeAgent
 	NodeTypeHook
+	NodeTypeLSPServer
 )
 
 // TreeNode represents a node in the skill tree hierarchy.
@@ -175,8 +176,9 @@ func (m TreeModel) View() string {
 	mcpCount := len(items.MCPServers)
 	agentCount := len(items.Agents)
 	hookCount := len(items.Hooks)
+	lspCount := len(items.LSPServers)
 	b.WriteString("\n")
-	b.WriteString(statusStyle.Render(formatSelectionStatus(skillCount, commandCount, mcpCount, agentCount, hookCount)))
+	b.WriteString(statusStyle.Render(formatSelectionStatus(skillCount, commandCount, mcpCount, agentCount, hookCount, lspCount)))
 	b.WriteString("\n\n")
 	b.WriteString(helpStyle.Render("↑/k up • ↓/j down • →/l expand • ←/h collapse • space toggle • a select all • enter confirm • q quit"))
 
@@ -348,13 +350,14 @@ func (m TreeModel) countSelected(node *TreeNode) int {
 	return count
 }
 
-// SelectedItems contains the selected skills, commands, agents, hooks, and MCP servers.
+// SelectedItems contains the selected skills, commands, agents, hooks, MCP servers, and LSP servers.
 type SelectedItems struct {
 	Skills     []*TreeNode
 	Commands   []*TreeNode
 	MCPServers []*TreeNode
 	Agents     []*TreeNode
 	Hooks      []*TreeNode
+	LSPServers []*TreeNode
 }
 
 // SelectedItems returns the selected leaf nodes separated by type.
@@ -365,6 +368,7 @@ func (m TreeModel) SelectedItems() SelectedItems {
 		MCPServers: []*TreeNode{},
 		Agents:     []*TreeNode{},
 		Hooks:      []*TreeNode{},
+		LSPServers: []*TreeNode{},
 	}
 	for _, node := range m.root {
 		m.collectSelected(node, &items)
@@ -389,6 +393,8 @@ func (m TreeModel) collectSelected(node *TreeNode, items *SelectedItems) {
 				items.Agents = append(items.Agents, node)
 			case NodeTypeHook:
 				items.Hooks = append(items.Hooks, node)
+			case NodeTypeLSPServer:
+				items.LSPServers = append(items.LSPServers, node)
 			default:
 				items.Skills = append(items.Skills, node)
 			}
@@ -413,7 +419,7 @@ func pluralS(n int) string {
 }
 
 // formatSelectionStatus builds a status string showing counts of selected items.
-func formatSelectionStatus(skillCount, commandCount, mcpCount, agentCount, hookCount int) string {
+func formatSelectionStatus(skillCount, commandCount, mcpCount, agentCount, hookCount, lspCount int) string {
 	var parts []string
 	if skillCount > 0 {
 		parts = append(parts, fmt.Sprintf("%d skill%s", skillCount, pluralS(skillCount)))
@@ -430,8 +436,11 @@ func formatSelectionStatus(skillCount, commandCount, mcpCount, agentCount, hookC
 	if mcpCount > 0 {
 		parts = append(parts, fmt.Sprintf("%d MCP server%s", mcpCount, pluralS(mcpCount)))
 	}
+	if lspCount > 0 {
+		parts = append(parts, fmt.Sprintf("%d LSP server%s", lspCount, pluralS(lspCount)))
+	}
 
-	totalCount := skillCount + commandCount + mcpCount + agentCount + hookCount
+	totalCount := skillCount + commandCount + mcpCount + agentCount + hookCount + lspCount
 	if totalCount == 0 {
 		return "[0 items selected]"
 	}
