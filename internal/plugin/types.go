@@ -40,12 +40,22 @@ type Command struct {
 	PluginName  string
 }
 
+// Agent represents a parsed agent markdown file.
+type Agent struct {
+	Name        string // Filename without .md extension
+	Description string // Description from YAML frontmatter
+	Path        string // Absolute path to the .md file
+	RepoName    string
+	PluginName  string
+}
+
 // Repository represents a cloned plugin repository.
 type Repository struct {
 	Name        string
 	Path        string
 	Marketplace Marketplace
 	MCPServers  []MCPServer // MCP servers from .claude-plugin/mcp-servers.json
+	Agents      []Agent     // Agents auto-discovered from agents/ directories
 }
 
 // MCPServerType represents the transport type for an MCP server.

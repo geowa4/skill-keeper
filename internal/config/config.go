@@ -11,6 +11,7 @@ func Init() {
 	viper.SetDefault("plugins-dir", DefaultPluginsDir())
 	viper.SetDefault("link-dir", DefaultLinkDir())
 	viper.SetDefault("commands-link-dir", DefaultCommandsLinkDir())
+	viper.SetDefault("agents-link-dir", DefaultAgentsLinkDir())
 
 	viper.SetConfigName("config")
 	viper.SetConfigType("yaml")
@@ -37,4 +38,9 @@ func LinkDir() string {
 // CommandsLinkDir returns the configured link directory for commands.
 func CommandsLinkDir() string {
 	return viper.GetString("commands-link-dir")
+}
+
+// AgentsLinkDir returns the configured link directory for agents.
+func AgentsLinkDir() string {
+	return viper.GetString("agents-link-dir")
 }

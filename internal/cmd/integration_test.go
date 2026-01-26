@@ -163,13 +163,14 @@ func TestIntegration_InitListLinkSkill(t *testing.T) {
 	// Step 4: Link a specific skill
 	linkDir := filepath.Join(t.TempDir(), ".claude", "skills")
 	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	agentsDir := filepath.Join(t.TempDir(), ".claude", "agents")
 	mcpTargetDir := t.TempDir()
 	matches := findSkillMatches(repos, "pdf", "")
 	if len(matches) != 1 {
 		t.Fatalf("expected 1 match for 'pdf', got %d", len(matches))
 	}
 
-	if err := runLinkNonInteractive(pluginsDir, linkDir, commandsDir, mcpTargetDir, []string{"pdf"}, nil, nil, nil, "", "", false); err != nil {
+	if err := runLinkNonInteractive(pluginsDir, linkDir, commandsDir, agentsDir, mcpTargetDir, []string{"pdf"}, nil, nil, nil, nil, "", "", false); err != nil {
 		t.Fatalf("runLinkNonInteractive() error: %v", err)
 	}
 
@@ -634,13 +635,14 @@ func TestIntegration_LinkCommand(t *testing.T) {
 	// Find and link a command
 	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
 	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	agentsDir := filepath.Join(t.TempDir(), ".claude", "agents")
 	mcpTargetDir := t.TempDir()
 	matches := findCommandMatches(repos, "review", "")
 	if len(matches) != 1 {
 		t.Fatalf("expected 1 match for 'review', got %d", len(matches))
 	}
 
-	if err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, mcpTargetDir, nil, []string{"review"}, nil, nil, "", "", false); err != nil {
+	if err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, nil, []string{"review"}, nil, nil, nil, "", "", false); err != nil {
 		t.Fatalf("runLinkNonInteractive() error: %v", err)
 	}
 
@@ -1240,10 +1242,11 @@ func TestIntegration_LinkMCPServer(t *testing.T) {
 	// Setup link directories
 	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
 	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	agentsDir := filepath.Join(t.TempDir(), ".claude", "agents")
 	mcpTargetDir := t.TempDir()
 
 	// Link an MCP server
-	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, mcpTargetDir, nil, nil, []string{"test-mcp"}, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, nil, nil, nil, []string{"test-mcp"}, nil, "", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error: %v", err)
 	}
@@ -1284,10 +1287,11 @@ func TestIntegration_LinkMultipleMCPServers(t *testing.T) {
 
 	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
 	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	agentsDir := filepath.Join(t.TempDir(), ".claude", "agents")
 	mcpTargetDir := t.TempDir()
 
 	// Link multiple servers
-	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, mcpTargetDir, nil, nil, []string{"server-a", "server-b"}, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, nil, nil, nil, []string{"server-a", "server-b"}, nil, "", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error: %v", err)
 	}
@@ -1322,10 +1326,11 @@ func TestIntegration_LinkMCPServerNotFound(t *testing.T) {
 
 	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
 	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	agentsDir := filepath.Join(t.TempDir(), ".claude", "agents")
 	mcpTargetDir := t.TempDir()
 
 	// Try to link non-existent MCP server
-	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, mcpTargetDir, nil, nil, []string{"nonexistent-mcp"}, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, nil, nil, nil, []string{"nonexistent-mcp"}, nil, "", "", false)
 	if err == nil {
 		t.Fatal("expected error for non-existent MCP server")
 	}
@@ -1346,6 +1351,7 @@ func TestIntegration_MergeIntoExistingMCPJSON(t *testing.T) {
 
 	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
 	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	agentsDir := filepath.Join(t.TempDir(), ".claude", "agents")
 	mcpTargetDir := t.TempDir()
 	mcpPath := filepath.Join(mcpTargetDir, ".mcp.json")
 
@@ -1358,7 +1364,7 @@ func TestIntegration_MergeIntoExistingMCPJSON(t *testing.T) {
 	}
 
 	// Link new server (should merge)
-	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, mcpTargetDir, nil, nil, []string{"new-server"}, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, nil, nil, nil, []string{"new-server"}, nil, "", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error: %v", err)
 	}
@@ -1426,9 +1432,10 @@ func TestIntegration_LinkBundleWithMCPServers(t *testing.T) {
 	// Link the bundle
 	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
 	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	agentsDir := filepath.Join(t.TempDir(), ".claude", "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, mcpTargetDir, nil, nil, nil, []string{"full-bundle"}, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, nil, nil, nil, nil, []string{"full-bundle"}, "", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error: %v", err)
 	}
@@ -1471,10 +1478,11 @@ func TestIntegration_LinkMCPDryRun(t *testing.T) {
 
 	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
 	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	agentsDir := filepath.Join(t.TempDir(), ".claude", "agents")
 	mcpTargetDir := t.TempDir()
 
 	// Dry run should not create .mcp.json
-	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, mcpTargetDir, nil, nil, []string{"dry-run-mcp"}, nil, "", "", true)
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, nil, nil, nil, []string{"dry-run-mcp"}, nil, "", "", true)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error: %v", err)
 	}
@@ -1507,10 +1515,11 @@ func TestIntegration_LinkMCPWithSkillsAndCommands(t *testing.T) {
 
 	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
 	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	agentsDir := filepath.Join(t.TempDir(), ".claude", "agents")
 	mcpTargetDir := t.TempDir()
 
 	// Link skill, command, and MCP server together
-	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, mcpTargetDir, []string{"pdf"}, []string{"review"}, []string{"full-mcp"}, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, []string{"pdf"}, []string{"review"}, nil, []string{"full-mcp"}, nil, "", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error: %v", err)
 	}
@@ -1567,9 +1576,10 @@ func TestIntegration_MCPOnlyBundle(t *testing.T) {
 	// Link the MCP-only bundle
 	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
 	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	agentsDir := filepath.Join(t.TempDir(), ".claude", "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, mcpTargetDir, nil, nil, nil, []string{"mcp-only-bundle"}, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, nil, nil, nil, nil, []string{"mcp-only-bundle"}, "", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error: %v", err)
 	}
@@ -1611,10 +1621,11 @@ func TestIntegration_BundleMCPDuplicateWithFlag(t *testing.T) {
 
 	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
 	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	agentsDir := filepath.Join(t.TempDir(), ".claude", "agents")
 	mcpTargetDir := t.TempDir()
 
 	// Link with both --mcp and --bundle referencing the same server
-	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, mcpTargetDir, nil, nil, []string{"shared-mcp"}, []string{"dup-bundle"}, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, nil, nil, nil, []string{"shared-mcp"}, []string{"dup-bundle"}, "", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error: %v", err)
 	}

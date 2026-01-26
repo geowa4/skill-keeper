@@ -106,7 +106,7 @@ func runBundleCreate(cmd *cobra.Command, args []string) error {
 	}
 
 	selected := result.SelectedItems()
-	if len(selected.Skills) == 0 && len(selected.Commands) == 0 && len(selected.MCPServers) == 0 {
+	if len(selected.Skills) == 0 && len(selected.Commands) == 0 && len(selected.MCPServers) == 0 && len(selected.Agents) == 0 {
 		fmt.Println("No items selected. Bundle not created.")
 		return nil
 	}
@@ -139,12 +139,24 @@ func runBundleCreate(cmd *cobra.Command, args []string) error {
 		mcpServerNames = append(mcpServerNames, s.Name)
 	}
 
+	// Build agent references in "repo-name/path/to/agent.md" format
+	var agentRefs []string
+	for _, a := range selected.Agents {
+		// Compute relative path from plugins directory
+		relPath, err := filepath.Rel(pluginsDir, a.ItemPath)
+		if err != nil {
+			relPath = filepath.Join(a.RepoName, a.Name+".md")
+		}
+		agentRefs = append(agentRefs, relPath)
+	}
+
 	b := bundle.Bundle{
 		Name:        name,
 		Description: description,
 		Skills:      skillRefs,
 		Commands:    commandRefs,
 		MCPServers:  mcpServerNames,
+		Agents:      agentRefs,
 	}
 
 	bundlesDir := config.BundlesDir()
@@ -152,7 +164,7 @@ func runBundleCreate(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("saving bundle: %w", err)
 	}
 
-	totalItems := len(skillRefs) + len(commandRefs) + len(mcpServerNames)
+	totalItems := len(skillRefs) + len(commandRefs) + len(mcpServerNames) + len(agentRefs)
 	fmt.Printf("Bundle '%s' created with %d item%s", name, totalItems, pluralS(totalItems))
 	var breakdown []string
 	if len(skillRefs) > 0 {
@@ -160,6 +172,9 @@ func runBundleCreate(cmd *cobra.Command, args []string) error {
 	}
 	if len(commandRefs) > 0 {
 		breakdown = append(breakdown, fmt.Sprintf("%d command%s", len(commandRefs), pluralS(len(commandRefs))))
+	}
+	if len(agentRefs) > 0 {
+		breakdown = append(breakdown, fmt.Sprintf("%d agent%s", len(agentRefs), pluralS(len(agentRefs))))
 	}
 	if len(mcpServerNames) > 0 {
 		breakdown = append(breakdown, fmt.Sprintf("%d MCP server%s", len(mcpServerNames), pluralS(len(mcpServerNames))))

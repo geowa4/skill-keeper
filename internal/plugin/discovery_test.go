@@ -629,3 +629,407 @@ func TestParseCommandDescription_MissingFile(t *testing.T) {
 		t.Errorf("expected empty string for missing file, got %q", got)
 	}
 }
+
+// --- Agent Tests ---
+
+func setupTestRepoWithAgents(t *testing.T, pluginsDir, repoName string, marketplace string, agents map[string]string) string {
+	t.Helper()
+	repoPath := filepath.Join(pluginsDir, repoName)
+	if err := os.MkdirAll(filepath.Join(repoPath, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repoPath, ".claude-plugin"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for agentPath, content := range agents {
+		dir := filepath.Dir(filepath.Join(repoPath, agentPath))
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(repoPath, agentPath), []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return repoPath
+}
+
+func TestResolveAgents(t *testing.T) {
+	pluginsDir := t.TempDir()
+
+	marketplace := `{
+		"name": "test-repo",
+		"owner": {"name": "Test", "email": "test@example.com"},
+		"plugins": [
+			{
+				"name": "tools",
+				"description": "Tool agents",
+				"source": "./plugins",
+				"skills": []
+			}
+		]
+	}`
+	repoPath := setupTestRepoWithAgents(t, pluginsDir, "test-repo", marketplace, map[string]string{
+		"plugins/agents/researcher.md": "---\ndescription: Research and analyze topics\n---\n# Researcher Agent\n\nA research specialist.",
+		"plugins/agents/coder.md":      "---\ndescription: Write and debug code\n---\n# Coder Agent\n\nA coding specialist.",
+	})
+
+	mp, _ := ParseMarketplace(repoPath)
+	repo := Repository{
+		Name:        "test-repo",
+		Path:        repoPath,
+		Marketplace: mp,
+	}
+
+	agents := ResolveAgents(repo)
+
+	if len(agents) != 2 {
+		t.Fatalf("expected 2 agents, got %d", len(agents))
+	}
+
+	// Agents should be sorted by filename order (coder, researcher)
+	if agents[0].Name != "coder" {
+		t.Errorf("expected first agent name 'coder', got '%s'", agents[0].Name)
+	}
+	if agents[0].Description != "Write and debug code" {
+		t.Errorf("expected description 'Write and debug code', got '%s'", agents[0].Description)
+	}
+	if agents[0].RepoName != "test-repo" {
+		t.Errorf("expected repo name 'test-repo', got '%s'", agents[0].RepoName)
+	}
+	if agents[0].PluginName != "tools" {
+		t.Errorf("expected plugin name 'tools', got '%s'", agents[0].PluginName)
+	}
+
+	if agents[1].Name != "researcher" {
+		t.Errorf("expected second agent name 'researcher', got '%s'", agents[1].Name)
+	}
+	if agents[1].Description != "Research and analyze topics" {
+		t.Errorf("expected description 'Research and analyze topics', got '%s'", agents[1].Description)
+	}
+}
+
+func TestResolveAgents_NoAgentsDir(t *testing.T) {
+	pluginsDir := t.TempDir()
+
+	marketplace := `{
+		"name": "test-repo",
+		"owner": {"name": "Test", "email": "test@example.com"},
+		"plugins": [
+			{
+				"name": "tools",
+				"description": "Tool skills",
+				"source": "./skills",
+				"skills": ["./pdf"]
+			}
+		]
+	}`
+	repoPath := setupTestRepo(t, pluginsDir, "test-repo", marketplace, map[string]string{
+		"skills/pdf": "# PDF\n\nPDF manipulation",
+	})
+
+	mp, _ := ParseMarketplace(repoPath)
+	repo := Repository{
+		Name:        "test-repo",
+		Path:        repoPath,
+		Marketplace: mp,
+	}
+
+	agents := ResolveAgents(repo)
+
+	if len(agents) != 0 {
+		t.Errorf("expected 0 agents when agents/ doesn't exist, got %d", len(agents))
+	}
+}
+
+func TestResolveAgents_EmptyAgentsDir(t *testing.T) {
+	pluginsDir := t.TempDir()
+
+	marketplace := `{
+		"name": "test-repo",
+		"owner": {"name": "Test", "email": "test@example.com"},
+		"plugins": [
+			{
+				"name": "tools",
+				"description": "Tool agents",
+				"source": "./plugins",
+				"skills": []
+			}
+		]
+	}`
+	repoPath := filepath.Join(pluginsDir, "test-repo")
+	if err := os.MkdirAll(filepath.Join(repoPath, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repoPath, ".claude-plugin"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repoPath, "plugins", "agents"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	mp, _ := ParseMarketplace(repoPath)
+	repo := Repository{
+		Name:        "test-repo",
+		Path:        repoPath,
+		Marketplace: mp,
+	}
+
+	agents := ResolveAgents(repo)
+
+	if len(agents) != 0 {
+		t.Errorf("expected 0 agents in empty agents/ dir, got %d", len(agents))
+	}
+}
+
+func TestResolveAgents_IgnoresNonMdFiles(t *testing.T) {
+	pluginsDir := t.TempDir()
+
+	marketplace := `{
+		"name": "test-repo",
+		"owner": {"name": "Test", "email": "test@example.com"},
+		"plugins": [
+			{
+				"name": "tools",
+				"description": "Tool agents",
+				"source": "./plugins",
+				"skills": []
+			}
+		]
+	}`
+	repoPath := setupTestRepoWithAgents(t, pluginsDir, "test-repo", marketplace, map[string]string{
+		"plugins/agents/researcher.md": "---\ndescription: Research topics\n---\n# Researcher",
+		"plugins/agents/README.txt":    "This is not an agent",
+		"plugins/agents/script.sh":     "#!/bin/bash",
+	})
+
+	mp, _ := ParseMarketplace(repoPath)
+	repo := Repository{
+		Name:        "test-repo",
+		Path:        repoPath,
+		Marketplace: mp,
+	}
+
+	agents := ResolveAgents(repo)
+
+	if len(agents) != 1 {
+		t.Errorf("expected 1 agent (only .md files), got %d", len(agents))
+	}
+	if len(agents) > 0 && agents[0].Name != "researcher" {
+		t.Errorf("expected agent name 'researcher', got '%s'", agents[0].Name)
+	}
+}
+
+func TestResolveAgents_MultiplePlugins(t *testing.T) {
+	pluginsDir := t.TempDir()
+
+	marketplace := `{
+		"name": "test-repo",
+		"owner": {"name": "Test", "email": "test@example.com"},
+		"plugins": [
+			{
+				"name": "plugin-a",
+				"description": "Plugin A",
+				"source": "./plugin-a",
+				"skills": []
+			},
+			{
+				"name": "plugin-b",
+				"description": "Plugin B",
+				"source": "./plugin-b",
+				"skills": []
+			}
+		]
+	}`
+	repoPath := setupTestRepoWithAgents(t, pluginsDir, "test-repo", marketplace, map[string]string{
+		"plugin-a/agents/agent-a.md": "---\ndescription: Agent from plugin A\n---\n# Agent A",
+		"plugin-b/agents/agent-b.md": "---\ndescription: Agent from plugin B\n---\n# Agent B",
+	})
+
+	mp, _ := ParseMarketplace(repoPath)
+	repo := Repository{
+		Name:        "test-repo",
+		Path:        repoPath,
+		Marketplace: mp,
+	}
+
+	agents := ResolveAgents(repo)
+
+	if len(agents) != 2 {
+		t.Fatalf("expected 2 agents from 2 plugins, got %d", len(agents))
+	}
+
+	foundA := false
+	foundB := false
+	for _, agent := range agents {
+		if agent.Name == "agent-a" && agent.PluginName == "plugin-a" {
+			foundA = true
+		}
+		if agent.Name == "agent-b" && agent.PluginName == "plugin-b" {
+			foundB = true
+		}
+	}
+
+	if !foundA {
+		t.Error("expected to find agent-a from plugin-a")
+	}
+	if !foundB {
+		t.Error("expected to find agent-b from plugin-b")
+	}
+}
+
+func TestParseAgentDescription(t *testing.T) {
+	tests := []struct {
+		name     string
+		content  string
+		expected string
+	}{
+		{
+			name:     "YAML frontmatter with description",
+			content:  "---\ndescription: This is the agent description.\n---\n# Agent Title\n\nAgent content.",
+			expected: "This is the agent description.",
+		},
+		{
+			name:     "YAML frontmatter with quoted description",
+			content:  "---\ndescription: \"Quoted description here\"\n---\n# Agent",
+			expected: "Quoted description here",
+		},
+		{
+			name:     "YAML frontmatter with single-quoted description",
+			content:  "---\ndescription: 'Single quoted description'\n---\n# Agent",
+			expected: "Single quoted description",
+		},
+		{
+			name:     "no frontmatter falls back to content",
+			content:  "# Agent Title\n\nThis is the first content line.",
+			expected: "This is the first content line.",
+		},
+		{
+			name:     "frontmatter without description field",
+			content:  "---\nname: my-agent\n---\n# Agent\n\nFallback description.",
+			expected: "",
+		},
+		{
+			name:     "empty file",
+			content:  "",
+			expected: "",
+		},
+		{
+			name:     "only frontmatter no content",
+			content:  "---\ndescription: Only frontmatter\n---",
+			expected: "Only frontmatter",
+		},
+		{
+			name:     "long description truncated",
+			content:  "---\ndescription: This is a very long description that exceeds eighty characters and should be truncated to keep output clean.\n---\n# Agent",
+			expected: "This is a very long description that exceeds eighty characters and should be...",
+		},
+		{
+			name:     "exactly 80 chars not truncated",
+			content:  "---\ndescription: 12345678901234567890123456789012345678901234567890123456789012345678901234567890\n---",
+			expected: "12345678901234567890123456789012345678901234567890123456789012345678901234567890",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			agentPath := filepath.Join(dir, "agent.md")
+			if tt.content != "" {
+				if err := os.WriteFile(agentPath, []byte(tt.content), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			var got string
+			if tt.content != "" {
+				got = parseAgentDescription(agentPath)
+			} else {
+				got = parseAgentDescription(agentPath)
+			}
+
+			if got != tt.expected {
+				t.Errorf("expected %q, got %q", tt.expected, got)
+			}
+		})
+	}
+}
+
+func TestParseAgentDescription_MissingFile(t *testing.T) {
+	dir := t.TempDir()
+	agentPath := filepath.Join(dir, "nonexistent.md")
+	got := parseAgentDescription(agentPath)
+	if got != "" {
+		t.Errorf("expected empty string for missing file, got %q", got)
+	}
+}
+
+func TestDiscoverSkills_IncludesAgents(t *testing.T) {
+	pluginsDir := t.TempDir()
+
+	marketplace := `{
+		"name": "test-skills",
+		"owner": {"name": "Test", "email": "test@example.com"},
+		"plugins": [
+			{
+				"name": "doc-skills",
+				"description": "Document skills",
+				"source": "./skills",
+				"skills": ["./pdf"]
+			}
+		]
+	}`
+
+	// Create repo with both skills and agents
+	repoPath := filepath.Join(pluginsDir, "test-skills")
+	if err := os.MkdirAll(filepath.Join(repoPath, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repoPath, ".claude-plugin"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644); err != nil {
+		t.Fatal(err)
+	}
+	// Create skill
+	skillDir := filepath.Join(repoPath, "skills", "pdf")
+	if err := os.MkdirAll(skillDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte("# PDF\n\nPDF tools"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	// Create agent
+	agentsDir := filepath.Join(repoPath, "skills", "agents")
+	if err := os.MkdirAll(agentsDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(agentsDir, "researcher.md"), []byte("---\ndescription: Research agent\n---\n# Researcher"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	repos, err := DiscoverSkills(pluginsDir)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if len(repos) != 1 {
+		t.Fatalf("expected 1 repo, got %d", len(repos))
+	}
+
+	// Verify agents are populated
+	if len(repos[0].Agents) != 1 {
+		t.Fatalf("expected 1 agent, got %d", len(repos[0].Agents))
+	}
+	if repos[0].Agents[0].Name != "researcher" {
+		t.Errorf("expected agent name 'researcher', got '%s'", repos[0].Agents[0].Name)
+	}
+	if repos[0].Agents[0].Description != "Research agent" {
+		t.Errorf("expected agent description 'Research agent', got '%s'", repos[0].Agents[0].Description)
+	}
+}

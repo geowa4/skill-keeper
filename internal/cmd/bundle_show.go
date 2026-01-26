@@ -47,6 +47,12 @@ func runBundleShow(cmd *cobra.Command, args []string) error {
 	}
 
 	fmt.Println()
+	fmt.Printf("Agents (%d):\n", len(b.Agents))
+	for _, ref := range b.Agents {
+		fmt.Printf("  %s\n", ref)
+	}
+
+	fmt.Println()
 	fmt.Printf("MCP Servers (%d):\n", len(b.MCPServers))
 	for _, name := range b.MCPServers {
 		fmt.Printf("  %s\n", name)

@@ -127,3 +127,21 @@ func ResolveMCPServers(b Bundle, allServers []plugin.MCPServer) []plugin.MCPServ
 	}
 	return result
 }
+
+// ResolveAgentPaths takes the bundle's agent references and resolves them
+// to absolute paths within the plugins directory.
+// Agent references are in the format "repo-name/path/to/agent.md".
+func ResolveAgentPaths(b Bundle, pluginsDir string) []string {
+	var paths []string
+	for _, ref := range b.Agents {
+		paths = append(paths, filepath.Join(pluginsDir, ref))
+	}
+	return paths
+}
+
+// AgentName extracts the agent filename (without .md extension) from a bundle agent reference.
+// For example, "anthropics-skills/agents/researcher.md" returns "researcher".
+func AgentName(ref string) string {
+	base := filepath.Base(ref)
+	return strings.TrimSuffix(base, ".md")
+}

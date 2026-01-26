@@ -199,9 +199,10 @@ func TestRunLinkNonInteractive_SingleSkill(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithCommands(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, []string{"pdf"}, nil, nil, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, []string{"pdf"}, nil, nil, nil, nil, "", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -217,9 +218,10 @@ func TestRunLinkNonInteractive_SingleCommand(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithCommands(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, []string{"review"}, nil, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, []string{"review"}, nil, nil, nil, "", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -235,9 +237,10 @@ func TestRunLinkNonInteractive_MultipleSkillsAndCommands(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithCommands(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, []string{"pdf", "docx"}, []string{"review", "test"}, nil, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, []string{"pdf", "docx"}, []string{"review", "test"}, nil, nil, nil, "", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -263,9 +266,10 @@ func TestRunLinkNonInteractive_Plugin(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithCommands(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, nil, nil, "test-plugin", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, nil, nil, "test-plugin", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -291,9 +295,10 @@ func TestRunLinkNonInteractive_PluginNotFound(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithCommands(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, nil, nil, "nonexistent", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, nil, nil, "nonexistent", "", false)
 	if err == nil {
 		t.Fatal("expected error for nonexistent plugin, got nil")
 	}
@@ -306,9 +311,10 @@ func TestRunLinkNonInteractive_SkillNotFound(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithCommands(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, []string{"nonexistent"}, nil, nil, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, []string{"nonexistent"}, nil, nil, nil, nil, "", "", false)
 	if err == nil {
 		t.Fatal("expected error for nonexistent skill, got nil")
 	}
@@ -321,9 +327,10 @@ func TestRunLinkNonInteractive_CommandNotFound(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithCommands(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, []string{"nonexistent"}, nil, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, []string{"nonexistent"}, nil, nil, nil, "", "", false)
 	if err == nil {
 		t.Fatal("expected error for nonexistent command, got nil")
 	}
@@ -336,9 +343,10 @@ func TestRunLinkNonInteractive_DryRun(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithCommands(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, []string{"pdf"}, []string{"review"}, nil, nil, "", "", true)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, []string{"pdf"}, []string{"review"}, nil, nil, nil, "", "", true)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -402,9 +410,10 @@ func TestRunLinkNonInteractive_SingleMCPServer(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithMCP(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, []string{"github-tools"}, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, []string{"github-tools"}, nil, "", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -430,9 +439,10 @@ func TestRunLinkNonInteractive_MultipleMCPServers(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithMCP(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, []string{"github-tools", "local-server"}, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, []string{"github-tools", "local-server"}, nil, "", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -457,9 +467,10 @@ func TestRunLinkNonInteractive_MCPServerNotFound(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithMCP(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, []string{"nonexistent"}, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, []string{"nonexistent"}, nil, "", "", false)
 	if err == nil {
 		t.Fatal("expected error for nonexistent MCP server, got nil")
 	}
@@ -472,9 +483,10 @@ func TestRunLinkNonInteractive_MCPServerDryRun(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithMCP(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, []string{"github-tools"}, nil, "", "", true)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, []string{"github-tools"}, nil, "", "", true)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -524,9 +536,10 @@ func TestRunLinkNonInteractive_MixedSkillsCommandsMCP(t *testing.T) {
 
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, []string{"pdf"}, []string{"review"}, []string{"github-tools"}, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, []string{"pdf"}, []string{"review"}, nil, []string{"github-tools"}, nil, "", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -638,6 +651,7 @@ func TestRunLinkNonInteractive_BundleWithMCPServers(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithMCPAndSkills(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
 	// Set up bundles directory via XDG_CONFIG_HOME
@@ -660,7 +674,7 @@ mcpServers:
 		t.Fatal(err)
 	}
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, nil, []string{"test-bundle"}, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, nil, []string{"test-bundle"}, "", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -686,6 +700,7 @@ func TestRunLinkNonInteractive_BundleWithMultipleMCPServers(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithMCPAndSkills(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
 	// Set up bundles directory via XDG_CONFIG_HOME
@@ -708,7 +723,7 @@ mcpServers:
 		t.Fatal(err)
 	}
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, nil, []string{"multi-mcp-bundle"}, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, nil, []string{"multi-mcp-bundle"}, "", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -732,6 +747,7 @@ func TestRunLinkNonInteractive_BundleMCPServerNotFound(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithMCPAndSkills(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
 	// Set up bundles directory via XDG_CONFIG_HOME
@@ -753,7 +769,7 @@ mcpServers:
 		t.Fatal(err)
 	}
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, nil, []string{"bad-mcp-bundle"}, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, nil, []string{"bad-mcp-bundle"}, "", "", false)
 	if err == nil {
 		t.Fatal("expected error for nonexistent MCP server in bundle, got nil")
 	}
@@ -766,6 +782,7 @@ func TestRunLinkNonInteractive_BundleOnlyMCPServers(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithMCPAndSkills(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
 	// Set up bundles directory via XDG_CONFIG_HOME
@@ -786,7 +803,7 @@ mcpServers:
 		t.Fatal(err)
 	}
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, nil, []string{"mcp-only-bundle"}, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, nil, []string{"mcp-only-bundle"}, "", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -806,6 +823,7 @@ func TestRunLinkNonInteractive_BundleMCPWithExplicitMCP(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithMCPAndSkills(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
 	// Set up bundles directory via XDG_CONFIG_HOME
@@ -827,7 +845,7 @@ mcpServers:
 	}
 
 	// Link both bundle and explicit --mcp flag
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, []string{"slack-bot"}, []string{"partial-mcp-bundle"}, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, []string{"slack-bot"}, []string{"partial-mcp-bundle"}, "", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -851,6 +869,7 @@ func TestRunLinkNonInteractive_BundleMCPDuplicateWithExplicitMCP(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithMCPAndSkills(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
 	// Set up bundles directory via XDG_CONFIG_HOME
@@ -872,7 +891,7 @@ mcpServers:
 	}
 
 	// Link same MCP server via both bundle and explicit --mcp flag (should dedupe)
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, []string{"github-tools"}, []string{"dup-mcp-bundle"}, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, []string{"github-tools"}, []string{"dup-mcp-bundle"}, "", "", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -892,6 +911,7 @@ func TestRunLinkNonInteractive_BundleMCPDryRun(t *testing.T) {
 	pluginsDir := setupLinkTestPluginsWithMCPAndSkills(t)
 	linkDir := filepath.Join(t.TempDir(), "skills")
 	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
 	// Set up bundles directory via XDG_CONFIG_HOME
@@ -912,7 +932,7 @@ mcpServers:
 		t.Fatal(err)
 	}
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, nil, nil, nil, []string{"dryrun-bundle"}, "", "", true)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, nil, []string{"dryrun-bundle"}, "", "", true)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -921,5 +941,377 @@ mcpServers:
 	mcpPath := filepath.Join(mcpTargetDir, ".mcp.json")
 	if _, err := os.Stat(mcpPath); err == nil {
 		t.Error("expected no .mcp.json in dry-run mode")
+	}
+}
+
+// --- Agent Tests ---
+
+func setupLinkTestPluginsWithAgents(t *testing.T) string {
+	t.Helper()
+	pluginsDir := t.TempDir()
+
+	repoPath := filepath.Join(pluginsDir, "test-repo")
+	for _, dir := range []string{
+		filepath.Join(repoPath, ".git"),
+		filepath.Join(repoPath, ".claude-plugin"),
+		filepath.Join(repoPath, "skills", "pdf"),
+		filepath.Join(repoPath, "skills", "agents"),
+	} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	marketplace := `{
+		"name": "test-repo",
+		"owner": {"name": "Test", "email": "test@example.com"},
+		"plugins": [
+			{
+				"name": "test-plugin",
+				"description": "Test plugin",
+				"source": "./skills",
+				"skills": ["./pdf"]
+			}
+		]
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath, "skills", "pdf", "SKILL.md"), []byte("# PDF\n\nPDF tools"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath, "skills", "agents", "researcher.md"), []byte("---\ndescription: Research and analyze topics\n---\n# Researcher Agent"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath, "skills", "agents", "coder.md"), []byte("---\ndescription: Write and debug code\n---\n# Coder Agent"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	return pluginsDir
+}
+
+func TestFindAgentMatches_UniqueMatch(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithAgents(t)
+
+	repos, err := plugin.DiscoverSkills(pluginsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	matches := findAgentMatches(repos, "researcher", "")
+	if len(matches) != 1 {
+		t.Fatalf("expected 1 match, got %d", len(matches))
+	}
+	if matches[0].Name != "researcher" {
+		t.Errorf("expected 'researcher', got '%s'", matches[0].Name)
+	}
+	if matches[0].RepoName != "test-repo" {
+		t.Errorf("expected repo 'test-repo', got '%s'", matches[0].RepoName)
+	}
+}
+
+func TestFindAgentMatches_NoMatch(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithAgents(t)
+
+	repos, err := plugin.DiscoverSkills(pluginsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	matches := findAgentMatches(repos, "nonexistent", "")
+	if len(matches) != 0 {
+		t.Fatalf("expected 0 matches, got %d", len(matches))
+	}
+}
+
+func TestFindAgentMatches_MultipleMatches(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithAgents(t)
+
+	// Add second repo with same agent name
+	repoPath2 := filepath.Join(pluginsDir, "other-repo")
+	for _, dir := range []string{
+		filepath.Join(repoPath2, ".git"),
+		filepath.Join(repoPath2, ".claude-plugin"),
+		filepath.Join(repoPath2, "other-source", "agents"),
+	} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	marketplace2 := `{
+		"name": "other-repo",
+		"owner": {"name": "Test", "email": "test@example.com"},
+		"plugins": [{"name": "other-plugin", "description": "Other", "source": "./other-source", "skills": []}]
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath2, ".claude-plugin", "marketplace.json"), []byte(marketplace2), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath2, "other-source", "agents", "researcher.md"), []byte("---\ndescription: Another researcher\n---\n# Researcher"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	repos, err := plugin.DiscoverSkills(pluginsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	matches := findAgentMatches(repos, "researcher", "")
+	if len(matches) != 2 {
+		t.Fatalf("expected 2 matches, got %d", len(matches))
+	}
+}
+
+func TestFindAgentMatches_RepoFilter(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithAgents(t)
+
+	// Add second repo with same agent name
+	repoPath2 := filepath.Join(pluginsDir, "other-repo")
+	for _, dir := range []string{
+		filepath.Join(repoPath2, ".git"),
+		filepath.Join(repoPath2, ".claude-plugin"),
+		filepath.Join(repoPath2, "other-source", "agents"),
+	} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	marketplace2 := `{
+		"name": "other-repo",
+		"owner": {"name": "Test", "email": "test@example.com"},
+		"plugins": [{"name": "other-plugin", "description": "Other", "source": "./other-source", "skills": []}]
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath2, ".claude-plugin", "marketplace.json"), []byte(marketplace2), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath2, "other-source", "agents", "researcher.md"), []byte("---\ndescription: Another researcher\n---\n# Researcher"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	repos, err := plugin.DiscoverSkills(pluginsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	matches := findAgentMatches(repos, "researcher", "test-repo")
+	if len(matches) != 1 {
+		t.Fatalf("expected 1 match with repo filter, got %d", len(matches))
+	}
+	if matches[0].RepoName != "test-repo" {
+		t.Errorf("expected repo 'test-repo', got '%s'", matches[0].RepoName)
+	}
+}
+
+func TestAmbiguousAgentError(t *testing.T) {
+	matches := []plugin.Agent{
+		{Name: "researcher", Path: "/a/agents/researcher.md", RepoName: "repo-a"},
+		{Name: "researcher", Path: "/b/agents/researcher.md", RepoName: "repo-b"},
+	}
+
+	err := ambiguousAgentError("researcher", matches)
+	if err == nil {
+		t.Fatal("expected error, got nil")
+	}
+
+	msg := err.Error()
+	if !contains(msg, "Multiple agents named 'researcher' found:") {
+		t.Errorf("expected ambiguity message, got: %s", msg)
+	}
+	if !contains(msg, "repo-a") {
+		t.Errorf("expected repo-a in message, got: %s", msg)
+	}
+	if !contains(msg, "repo-b") {
+		t.Errorf("expected repo-b in message, got: %s", msg)
+	}
+	if !contains(msg, "--repo") {
+		t.Errorf("expected --repo hint in message, got: %s", msg)
+	}
+}
+
+func TestRunLinkNonInteractive_SingleAgent(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithAgents(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
+	mcpTargetDir := t.TempDir()
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, []string{"researcher"}, nil, nil, "", "", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify agent was linked
+	linkPath := filepath.Join(agentsLinkDir, "researcher.md")
+	if _, err := os.Readlink(linkPath); err != nil {
+		t.Errorf("expected agent link to exist, got error: %v", err)
+	}
+}
+
+func TestRunLinkNonInteractive_MultipleAgents(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithAgents(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
+	mcpTargetDir := t.TempDir()
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, []string{"researcher", "coder"}, nil, nil, "", "", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify agents were linked
+	for _, agentName := range []string{"researcher", "coder"} {
+		linkPath := filepath.Join(agentsLinkDir, agentName+".md")
+		if _, err := os.Readlink(linkPath); err != nil {
+			t.Errorf("expected agent link for %s to exist, got error: %v", agentName, err)
+		}
+	}
+}
+
+func TestRunLinkNonInteractive_AgentNotFound(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithAgents(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
+	mcpTargetDir := t.TempDir()
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, []string{"nonexistent"}, nil, nil, "", "", false)
+	if err == nil {
+		t.Fatal("expected error for nonexistent agent, got nil")
+	}
+	if !contains(err.Error(), "agent 'nonexistent' not found") {
+		t.Errorf("expected 'agent not found' error, got: %v", err)
+	}
+}
+
+func TestRunLinkNonInteractive_AgentDryRun(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithAgents(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
+	mcpTargetDir := t.TempDir()
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, []string{"researcher"}, nil, nil, "", "", true)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify nothing was actually linked
+	linkPath := filepath.Join(agentsLinkDir, "researcher.md")
+	if _, err := os.Stat(linkPath); err == nil {
+		t.Error("expected no agent link in dry-run mode")
+	}
+}
+
+func TestRunLinkNonInteractive_MixedSkillsCommandsAgents(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithAgents(t)
+
+	// Add a command to the existing test repo
+	commandsDir := filepath.Join(pluginsDir, "test-repo", "skills", "commands")
+	if err := os.MkdirAll(commandsDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(commandsDir, "review.md"), []byte("# Review\n\nReview code"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
+	mcpTargetDir := t.TempDir()
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, []string{"pdf"}, []string{"review"}, []string{"researcher"}, nil, nil, "", "", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify skill was linked
+	if _, err := os.Readlink(filepath.Join(linkDir, "pdf")); err != nil {
+		t.Errorf("expected skill link to exist, got error: %v", err)
+	}
+
+	// Verify command was linked
+	if _, err := os.Readlink(filepath.Join(commandsLinkDir, "review.md")); err != nil {
+		t.Errorf("expected command link to exist, got error: %v", err)
+	}
+
+	// Verify agent was linked
+	if _, err := os.Readlink(filepath.Join(agentsLinkDir, "researcher.md")); err != nil {
+		t.Errorf("expected agent link to exist, got error: %v", err)
+	}
+}
+
+func TestRunLinkNonInteractive_PluginWithAgents(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithAgents(t)
+
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
+	mcpTargetDir := t.TempDir()
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, nil, nil, "test-plugin", "", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify skill from plugin was linked
+	if _, err := os.Readlink(filepath.Join(linkDir, "pdf")); err != nil {
+		t.Errorf("expected skill link to exist, got error: %v", err)
+	}
+
+	// Verify agents from plugin were linked
+	for _, agentName := range []string{"researcher", "coder"} {
+		linkPath := filepath.Join(agentsLinkDir, agentName+".md")
+		if _, err := os.Readlink(linkPath); err != nil {
+			t.Errorf("expected agent link for %s to exist, got error: %v", agentName, err)
+		}
+	}
+}
+
+func TestRunLinkNonInteractive_BundleWithAgents(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithAgents(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
+	mcpTargetDir := t.TempDir()
+
+	// Set up bundles directory via XDG_CONFIG_HOME
+	configHome := t.TempDir()
+	bundlesDir := filepath.Join(configHome, "skill-keeper", "bundles")
+	if err := os.MkdirAll(bundlesDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+
+	// Create a bundle with agents
+	bundleContent := `name: agent-bundle
+description: Bundle with agents
+skills:
+  - test-repo/skills/pdf
+agents:
+  - test-repo/skills/agents/researcher.md
+  - test-repo/skills/agents/coder.md
+`
+	if err := os.WriteFile(filepath.Join(bundlesDir, "agent-bundle.yaml"), []byte(bundleContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, nil, []string{"agent-bundle"}, "", "", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify skill was linked
+	if _, err := os.Readlink(filepath.Join(linkDir, "pdf")); err != nil {
+		t.Errorf("expected skill link to exist, got error: %v", err)
+	}
+
+	// Verify agents were linked
+	for _, agentName := range []string{"researcher", "coder"} {
+		linkPath := filepath.Join(agentsLinkDir, agentName+".md")
+		if _, err := os.Readlink(linkPath); err != nil {
+			t.Errorf("expected agent link for %s to exist, got error: %v", agentName, err)
+		}
 	}
 }
