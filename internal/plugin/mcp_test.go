@@ -240,7 +240,7 @@ func TestParseMCPServers_MultipleServers(t *testing.T) {
 func TestParseMCPServers_NoFile(t *testing.T) {
 	pluginsDir := t.TempDir()
 
-	// Create repo without mcp-servers.json
+	// Create repo without MCP configuration
 	repoPath := setupTestRepoWithMCP(t, pluginsDir, "test-repo", "")
 
 	servers, err := ParseMCPServers(repoPath)
@@ -475,7 +475,7 @@ func TestResolveMCPServers_NoMCPFile(t *testing.T) {
 func TestParseMCPServers_FromPluginJSON(t *testing.T) {
 	pluginsDir := t.TempDir()
 
-	// Create repo with only plugin.json (no mcp-servers.json)
+	// Create repo with only plugin.json (inline mcpServers)
 	repoPath := filepath.Join(pluginsDir, "test-repo")
 	if err := os.MkdirAll(filepath.Join(repoPath, ".git"), 0755); err != nil {
 		t.Fatal(err)
