@@ -42,17 +42,7 @@ func DefaultPluginsDir() string {
 	return filepath.Join(DataDir(), "plugins")
 }
 
-// DefaultLinkDir returns the default link directory for skills.
-func DefaultLinkDir() string {
-	return filepath.Join(".", ".claude", "skills")
-}
-
-// DefaultCommandsLinkDir returns the default link directory for commands.
-func DefaultCommandsLinkDir() string {
-	return filepath.Join(".", ".claude", "commands")
-}
-
-// DefaultAgentsLinkDir returns the default link directory for agents.
-func DefaultAgentsLinkDir() string {
-	return filepath.Join(".", ".claude", "agents")
+// DefaultTargetDir returns the default target directory for linking skills, commands, and agents.
+func DefaultTargetDir() string {
+	return ".claude"
 }

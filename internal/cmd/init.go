@@ -48,8 +48,8 @@ func runInit(cmd *cobra.Command, args []string) error {
 
 	// Create config file if it doesn't exist
 	if _, err := os.Stat(configFile); os.IsNotExist(err) {
-		content := fmt.Sprintf("# skill-keeper configuration\nplugins-dir: %s\nlink-dir: %s\n",
-			pluginsDir, config.DefaultLinkDir())
+		content := fmt.Sprintf("# skill-keeper configuration\nplugins-dir: %s\ntarget-dir: %s\n",
+			pluginsDir, config.DefaultTargetDir())
 		if err := os.WriteFile(configFile, []byte(content), 0o644); err != nil {
 			return fmt.Errorf("failed to create config file: %w", err)
 		}

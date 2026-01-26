@@ -53,14 +53,13 @@ func init() {
 
 func runLinkInteractive(cmd *cobra.Command, args []string) error {
 	pluginsDir := config.PluginsDir()
-	linkDir := config.LinkDir()
-	commandsLinkDir := config.CommandsLinkDir()
-	agentsLinkDir := config.AgentsLinkDir()
-	if targetDir, _ := cmd.Flags().GetString("target-dir"); targetDir != "" {
-		linkDir = filepath.Join(targetDir, "skills")
-		commandsLinkDir = filepath.Join(targetDir, "commands")
-		agentsLinkDir = filepath.Join(targetDir, "agents")
+	targetDir := config.TargetDir()
+	if overrideDir, _ := cmd.Flags().GetString("target-dir"); overrideDir != "" {
+		targetDir = overrideDir
 	}
+	linkDir := filepath.Join(targetDir, "skills")
+	commandsLinkDir := filepath.Join(targetDir, "commands")
+	agentsLinkDir := filepath.Join(targetDir, "agents")
 	dryRun, _ := cmd.Flags().GetBool("dry-run")
 
 	// Check for non-interactive flag usage

@@ -71,10 +71,10 @@ func TestDefaultPluginsDir(t *testing.T) {
 	}
 }
 
-func TestDefaultLinkDir(t *testing.T) {
-	expected := filepath.Join(".", ".claude", "skills")
-	got := DefaultLinkDir()
+func TestDefaultTargetDir(t *testing.T) {
+	expected := ".claude"
+	got := DefaultTargetDir()
 	if got != expected {
-		t.Errorf("DefaultLinkDir() = %q, want %q", got, expected)
+		t.Errorf("DefaultTargetDir() = %q, want %q", got, expected)
 	}
 }
