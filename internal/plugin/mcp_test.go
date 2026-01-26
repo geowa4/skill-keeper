@@ -466,6 +466,490 @@ func TestResolveMCPServers_NoMCPFile(t *testing.T) {
 	}
 }
 
+func TestParseMCPServers_FromPluginJSON(t *testing.T) {
+	pluginsDir := t.TempDir()
+
+	// Create repo with only plugin.json (no mcp-servers.json)
+	repoPath := filepath.Join(pluginsDir, "test-repo")
+	if err := os.MkdirAll(filepath.Join(repoPath, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repoPath, ".claude-plugin"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	pluginJSON := `{
+		"mcpServers": {
+			"context7": {
+				"type": "stdio",
+				"command": "npx",
+				"args": ["-y", "@context7/mcp-server"]
+			},
+			"gopls": {
+				"type": "stdio",
+				"command": "gopls",
+				"args": ["mcp"]
+			}
+		}
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "plugin.json"), []byte(pluginJSON), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	servers, err := ParseMCPServers(repoPath)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if len(servers) != 2 {
+		t.Fatalf("expected 2 servers, got %d", len(servers))
+	}
+
+	// Sort for consistent testing
+	sort.Slice(servers, func(i, j int) bool {
+		return servers[i].Name < servers[j].Name
+	})
+
+	if servers[0].Name != "context7" {
+		t.Errorf("expected first server 'context7', got '%s'", servers[0].Name)
+	}
+	if servers[0].Command != "npx" {
+		t.Errorf("expected command 'npx', got '%s'", servers[0].Command)
+	}
+	if servers[1].Name != "gopls" {
+		t.Errorf("expected second server 'gopls', got '%s'", servers[1].Name)
+	}
+}
+
+func TestParseMCPServers_MergePluginJSONAndDedicatedFile(t *testing.T) {
+	pluginsDir := t.TempDir()
+
+	repoPath := filepath.Join(pluginsDir, "test-repo")
+	if err := os.MkdirAll(filepath.Join(repoPath, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repoPath, ".claude-plugin"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	// plugin.json has server-a and server-b
+	pluginJSON := `{
+		"mcpServers": {
+			"server-a": {
+				"type": "http",
+				"url": "https://plugin-json.example.com/a"
+			},
+			"server-b": {
+				"type": "stdio",
+				"command": "plugin-b"
+			}
+		}
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "plugin.json"), []byte(pluginJSON), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// mcp-servers.json has server-a (should override) and server-c (new)
+	mcpServers := `{
+		"mcpServers": {
+			"server-a": {
+				"type": "http",
+				"url": "https://dedicated.example.com/a"
+			},
+			"server-c": {
+				"type": "sse",
+				"url": "https://dedicated.example.com/c"
+			}
+		}
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "mcp-servers.json"), []byte(mcpServers), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	servers, err := ParseMCPServers(repoPath)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if len(servers) != 3 {
+		t.Fatalf("expected 3 servers (merged), got %d", len(servers))
+	}
+
+	// Sort for consistent testing
+	sort.Slice(servers, func(i, j int) bool {
+		return servers[i].Name < servers[j].Name
+	})
+
+	// server-a should be from dedicated file (precedence)
+	if servers[0].Name != "server-a" {
+		t.Errorf("expected 'server-a', got '%s'", servers[0].Name)
+	}
+	if servers[0].URL != "https://dedicated.example.com/a" {
+		t.Errorf("expected server-a URL from dedicated file, got '%s'", servers[0].URL)
+	}
+
+	// server-b should be from plugin.json
+	if servers[1].Name != "server-b" {
+		t.Errorf("expected 'server-b', got '%s'", servers[1].Name)
+	}
+	if servers[1].Command != "plugin-b" {
+		t.Errorf("expected server-b command 'plugin-b', got '%s'", servers[1].Command)
+	}
+
+	// server-c should be from dedicated file
+	if servers[2].Name != "server-c" {
+		t.Errorf("expected 'server-c', got '%s'", servers[2].Name)
+	}
+	if servers[2].Type != MCPServerTypeSSE {
+		t.Errorf("expected server-c type 'sse', got '%s'", servers[2].Type)
+	}
+}
+
+func TestParseMCPServers_FromPluginLevelMcpJSON(t *testing.T) {
+	pluginsDir := t.TempDir()
+
+	// Create repo with marketplace.json and plugin-level .mcp.json
+	repoPath := filepath.Join(pluginsDir, "test-repo")
+	if err := os.MkdirAll(filepath.Join(repoPath, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repoPath, ".claude-plugin"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create marketplace.json with a plugin
+	marketplace := `{
+		"name": "test-repo",
+		"owner": {"name": "Test", "email": "test@example.com"},
+		"plugins": [
+			{
+				"name": "software-dev",
+				"description": "Software development tools",
+				"source": "./software-dev",
+				"skills": []
+			}
+		]
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create plugin directory with .mcp.json (per Claude plugins spec)
+	pluginDir := filepath.Join(repoPath, "software-dev")
+	if err := os.MkdirAll(pluginDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	pluginMCP := `{
+		"context7": {
+			"type": "stdio",
+			"command": "npx",
+			"args": ["-y", "@context7/mcp-server"]
+		},
+		"gopls": {
+			"type": "stdio",
+			"command": "gopls",
+			"args": ["mcp"]
+		}
+	}`
+	if err := os.WriteFile(filepath.Join(pluginDir, ".mcp.json"), []byte(pluginMCP), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	servers, err := ParseMCPServers(repoPath)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if len(servers) != 2 {
+		t.Fatalf("expected 2 servers, got %d", len(servers))
+	}
+
+	// Sort for consistent testing
+	sort.Slice(servers, func(i, j int) bool {
+		return servers[i].Name < servers[j].Name
+	})
+
+	if servers[0].Name != "context7" {
+		t.Errorf("expected first server 'context7', got '%s'", servers[0].Name)
+	}
+	if servers[0].Command != "npx" {
+		t.Errorf("expected command 'npx', got '%s'", servers[0].Command)
+	}
+	if servers[1].Name != "gopls" {
+		t.Errorf("expected second server 'gopls', got '%s'", servers[1].Name)
+	}
+	if servers[1].Command != "gopls" {
+		t.Errorf("expected command 'gopls', got '%s'", servers[1].Command)
+	}
+}
+
+func TestParseMCPServers_FromPluginLevelMcpJSON_WrapperFormat(t *testing.T) {
+	pluginsDir := t.TempDir()
+
+	// Create repo with marketplace.json and plugin-level .mcp.json using wrapper format
+	repoPath := filepath.Join(pluginsDir, "test-repo")
+	if err := os.MkdirAll(filepath.Join(repoPath, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repoPath, ".claude-plugin"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create marketplace.json with a plugin
+	marketplace := `{
+		"name": "test-repo",
+		"owner": {"name": "Test", "email": "test@example.com"},
+		"plugins": [
+			{
+				"name": "software-dev",
+				"description": "Software development tools",
+				"source": "./software-dev",
+				"skills": []
+			}
+		]
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create plugin directory with .mcp.json using Claude Code wrapper format
+	pluginDir := filepath.Join(repoPath, "software-dev")
+	if err := os.MkdirAll(pluginDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	// This uses the {"mcpServers": {...}} wrapper format
+	pluginMCP := `{
+		"mcpServers": {
+			"context7": {
+				"type": "stdio",
+				"command": "npx",
+				"args": ["-y", "@context7/mcp-server"]
+			},
+			"gopls": {
+				"type": "stdio",
+				"command": "gopls",
+				"args": ["mcp"]
+			}
+		}
+	}`
+	if err := os.WriteFile(filepath.Join(pluginDir, ".mcp.json"), []byte(pluginMCP), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	servers, err := ParseMCPServers(repoPath)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if len(servers) != 2 {
+		t.Fatalf("expected 2 servers, got %d", len(servers))
+	}
+
+	// Sort for consistent testing
+	sort.Slice(servers, func(i, j int) bool {
+		return servers[i].Name < servers[j].Name
+	})
+
+	if servers[0].Name != "context7" {
+		t.Errorf("expected first server 'context7', got '%s'", servers[0].Name)
+	}
+	if servers[0].Command != "npx" {
+		t.Errorf("expected command 'npx', got '%s'", servers[0].Command)
+	}
+	if servers[1].Name != "gopls" {
+		t.Errorf("expected second server 'gopls', got '%s'", servers[1].Name)
+	}
+	if servers[1].Command != "gopls" {
+		t.Errorf("expected command 'gopls', got '%s'", servers[1].Command)
+	}
+}
+
+func TestParseMCPServers_MultiplePluginsWithMcpJSON(t *testing.T) {
+	pluginsDir := t.TempDir()
+
+	repoPath := filepath.Join(pluginsDir, "test-repo")
+	if err := os.MkdirAll(filepath.Join(repoPath, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repoPath, ".claude-plugin"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create marketplace.json with multiple plugins
+	marketplace := `{
+		"name": "test-repo",
+		"owner": {"name": "Test", "email": "test@example.com"},
+		"plugins": [
+			{
+				"name": "plugin-a",
+				"description": "Plugin A",
+				"source": "./plugin-a",
+				"skills": []
+			},
+			{
+				"name": "plugin-b",
+				"description": "Plugin B",
+				"source": "./plugin-b",
+				"skills": []
+			}
+		]
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create plugin-a with .mcp.json
+	pluginADir := filepath.Join(repoPath, "plugin-a")
+	if err := os.MkdirAll(pluginADir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	pluginAMCP := `{
+		"server-a": {
+			"type": "http",
+			"url": "https://a.example.com/mcp"
+		}
+	}`
+	if err := os.WriteFile(filepath.Join(pluginADir, ".mcp.json"), []byte(pluginAMCP), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create plugin-b with .mcp.json
+	pluginBDir := filepath.Join(repoPath, "plugin-b")
+	if err := os.MkdirAll(pluginBDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	pluginBMCP := `{
+		"server-b": {
+			"type": "stdio",
+			"command": "python",
+			"args": ["server.py"]
+		}
+	}`
+	if err := os.WriteFile(filepath.Join(pluginBDir, ".mcp.json"), []byte(pluginBMCP), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	servers, err := ParseMCPServers(repoPath)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if len(servers) != 2 {
+		t.Fatalf("expected 2 servers, got %d", len(servers))
+	}
+
+	// Sort for consistent testing
+	sort.Slice(servers, func(i, j int) bool {
+		return servers[i].Name < servers[j].Name
+	})
+
+	if servers[0].Name != "server-a" {
+		t.Errorf("expected 'server-a', got '%s'", servers[0].Name)
+	}
+	if servers[0].Type != MCPServerTypeHTTP {
+		t.Errorf("expected type 'http', got '%s'", servers[0].Type)
+	}
+	if servers[1].Name != "server-b" {
+		t.Errorf("expected 'server-b', got '%s'", servers[1].Name)
+	}
+	if servers[1].Type != MCPServerTypeStdio {
+		t.Errorf("expected type 'stdio', got '%s'", servers[1].Type)
+	}
+}
+
+func TestParseMCPServers_PluginLevelOverriddenByRepoLevel(t *testing.T) {
+	pluginsDir := t.TempDir()
+
+	repoPath := filepath.Join(pluginsDir, "test-repo")
+	if err := os.MkdirAll(filepath.Join(repoPath, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repoPath, ".claude-plugin"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create marketplace.json
+	marketplace := `{
+		"name": "test-repo",
+		"owner": {"name": "Test", "email": "test@example.com"},
+		"plugins": [
+			{
+				"name": "plugin",
+				"description": "Plugin",
+				"source": "./plugin",
+				"skills": []
+			}
+		]
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create plugin directory with .mcp.json (lowest precedence)
+	pluginDir := filepath.Join(repoPath, "plugin")
+	if err := os.MkdirAll(pluginDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	pluginMCP := `{
+		"my-server": {
+			"type": "http",
+			"url": "https://plugin-level.example.com/mcp"
+		},
+		"only-in-plugin": {
+			"type": "stdio",
+			"command": "plugin-cmd"
+		}
+	}`
+	if err := os.WriteFile(filepath.Join(pluginDir, ".mcp.json"), []byte(pluginMCP), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create repo-level mcp-servers.json (highest precedence)
+	repoMCP := `{
+		"mcpServers": {
+			"my-server": {
+				"type": "http",
+				"url": "https://repo-level.example.com/mcp"
+			}
+		}
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "mcp-servers.json"), []byte(repoMCP), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	servers, err := ParseMCPServers(repoPath)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if len(servers) != 2 {
+		t.Fatalf("expected 2 servers (merged), got %d", len(servers))
+	}
+
+	// Sort for consistent testing
+	sort.Slice(servers, func(i, j int) bool {
+		return servers[i].Name < servers[j].Name
+	})
+
+	// my-server should be from repo-level (precedence)
+	if servers[0].Name != "my-server" {
+		t.Errorf("expected 'my-server', got '%s'", servers[0].Name)
+	}
+	if servers[0].URL != "https://repo-level.example.com/mcp" {
+		t.Errorf("expected repo-level URL, got '%s'", servers[0].URL)
+	}
+
+	// only-in-plugin should be preserved from plugin-level
+	if servers[1].Name != "only-in-plugin" {
+		t.Errorf("expected 'only-in-plugin', got '%s'", servers[1].Name)
+	}
+	if servers[1].Command != "plugin-cmd" {
+		t.Errorf("expected command 'plugin-cmd', got '%s'", servers[1].Command)
+	}
+}
+
 func TestDiscoverSkills_PopulatesMCPServers(t *testing.T) {
 	pluginsDir := t.TempDir()
 

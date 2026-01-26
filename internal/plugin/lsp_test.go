@@ -439,6 +439,406 @@ func TestResolveLSPServers_NoLSPFile(t *testing.T) {
 	}
 }
 
+func TestParseLSPServers_FromPluginJSON(t *testing.T) {
+	pluginsDir := t.TempDir()
+
+	// Create repo with only plugin.json (no .lsp.json)
+	repoPath := filepath.Join(pluginsDir, "test-repo")
+	if err := os.MkdirAll(filepath.Join(repoPath, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repoPath, ".claude-plugin"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	pluginJSON := `{
+		"lspServers": {
+			"go": {
+				"command": "gopls",
+				"args": ["serve"],
+				"extensionToLanguage": {".go": "go"}
+			},
+			"python": {
+				"command": "pyright-langserver",
+				"args": ["--stdio"],
+				"extensionToLanguage": {".py": "python"}
+			}
+		}
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "plugin.json"), []byte(pluginJSON), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	servers, err := ParseLSPServers(repoPath)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if len(servers) != 2 {
+		t.Fatalf("expected 2 servers, got %d", len(servers))
+	}
+
+	// Sort for consistent testing
+	sort.Slice(servers, func(i, j int) bool {
+		return servers[i].Name < servers[j].Name
+	})
+
+	if servers[0].Name != "go" {
+		t.Errorf("expected first server 'go', got '%s'", servers[0].Name)
+	}
+	if servers[0].Command != "gopls" {
+		t.Errorf("expected command 'gopls', got '%s'", servers[0].Command)
+	}
+	if servers[0].Transport != "stdio" {
+		t.Errorf("expected default transport 'stdio', got '%s'", servers[0].Transport)
+	}
+	if servers[1].Name != "python" {
+		t.Errorf("expected second server 'python', got '%s'", servers[1].Name)
+	}
+}
+
+func TestParseLSPServers_MergePluginJSONAndDedicatedFile(t *testing.T) {
+	pluginsDir := t.TempDir()
+
+	repoPath := filepath.Join(pluginsDir, "test-repo")
+	if err := os.MkdirAll(filepath.Join(repoPath, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repoPath, ".claude-plugin"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	// plugin.json has go and python servers
+	pluginJSON := `{
+		"lspServers": {
+			"go": {
+				"command": "gopls-from-plugin",
+				"extensionToLanguage": {".go": "go"}
+			},
+			"python": {
+				"command": "pyright-langserver",
+				"extensionToLanguage": {".py": "python"}
+			}
+		}
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "plugin.json"), []byte(pluginJSON), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// .lsp.json has go (should override) and rust (new)
+	lspServers := `{
+		"go": {
+			"command": "gopls-from-dedicated",
+			"extensionToLanguage": {".go": "go"}
+		},
+		"rust": {
+			"command": "rust-analyzer",
+			"extensionToLanguage": {".rs": "rust"}
+		}
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".lsp.json"), []byte(lspServers), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	servers, err := ParseLSPServers(repoPath)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if len(servers) != 3 {
+		t.Fatalf("expected 3 servers (merged), got %d", len(servers))
+	}
+
+	// Sort for consistent testing
+	sort.Slice(servers, func(i, j int) bool {
+		return servers[i].Name < servers[j].Name
+	})
+
+	// go should be from dedicated file (precedence)
+	if servers[0].Name != "go" {
+		t.Errorf("expected 'go', got '%s'", servers[0].Name)
+	}
+	if servers[0].Command != "gopls-from-dedicated" {
+		t.Errorf("expected go command from dedicated file, got '%s'", servers[0].Command)
+	}
+
+	// python should be from plugin.json
+	if servers[1].Name != "python" {
+		t.Errorf("expected 'python', got '%s'", servers[1].Name)
+	}
+	if servers[1].Command != "pyright-langserver" {
+		t.Errorf("expected python command 'pyright-langserver', got '%s'", servers[1].Command)
+	}
+
+	// rust should be from dedicated file
+	if servers[2].Name != "rust" {
+		t.Errorf("expected 'rust', got '%s'", servers[2].Name)
+	}
+	if servers[2].Command != "rust-analyzer" {
+		t.Errorf("expected rust command 'rust-analyzer', got '%s'", servers[2].Command)
+	}
+}
+
+func TestParseLSPServers_FromPluginLevelLspJSON(t *testing.T) {
+	pluginsDir := t.TempDir()
+
+	// Create repo with marketplace.json and plugin-level .lsp.json
+	repoPath := filepath.Join(pluginsDir, "test-repo")
+	if err := os.MkdirAll(filepath.Join(repoPath, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repoPath, ".claude-plugin"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create marketplace.json with a plugin
+	marketplace := `{
+		"name": "test-repo",
+		"owner": {"name": "Test", "email": "test@example.com"},
+		"plugins": [
+			{
+				"name": "software-dev",
+				"description": "Software development tools",
+				"source": "./software-dev",
+				"skills": []
+			}
+		]
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create plugin directory with .lsp.json (per Claude plugins spec)
+	pluginDir := filepath.Join(repoPath, "software-dev")
+	if err := os.MkdirAll(pluginDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	pluginLSP := `{
+		"go": {
+			"command": "gopls",
+			"args": ["serve"],
+			"extensionToLanguage": {".go": "go"}
+		},
+		"python": {
+			"command": "pyright-langserver",
+			"args": ["--stdio"],
+			"extensionToLanguage": {".py": "python"}
+		}
+	}`
+	if err := os.WriteFile(filepath.Join(pluginDir, ".lsp.json"), []byte(pluginLSP), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	servers, err := ParseLSPServers(repoPath)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if len(servers) != 2 {
+		t.Fatalf("expected 2 servers, got %d", len(servers))
+	}
+
+	// Sort for consistent testing
+	sort.Slice(servers, func(i, j int) bool {
+		return servers[i].Name < servers[j].Name
+	})
+
+	if servers[0].Name != "go" {
+		t.Errorf("expected first server 'go', got '%s'", servers[0].Name)
+	}
+	if servers[0].Command != "gopls" {
+		t.Errorf("expected command 'gopls', got '%s'", servers[0].Command)
+	}
+	if servers[1].Name != "python" {
+		t.Errorf("expected second server 'python', got '%s'", servers[1].Name)
+	}
+	if servers[1].Command != "pyright-langserver" {
+		t.Errorf("expected command 'pyright-langserver', got '%s'", servers[1].Command)
+	}
+}
+
+func TestParseLSPServers_MultiplePluginsWithLspJSON(t *testing.T) {
+	pluginsDir := t.TempDir()
+
+	repoPath := filepath.Join(pluginsDir, "test-repo")
+	if err := os.MkdirAll(filepath.Join(repoPath, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repoPath, ".claude-plugin"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create marketplace.json with multiple plugins
+	marketplace := `{
+		"name": "test-repo",
+		"owner": {"name": "Test", "email": "test@example.com"},
+		"plugins": [
+			{
+				"name": "plugin-a",
+				"description": "Plugin A",
+				"source": "./plugin-a",
+				"skills": []
+			},
+			{
+				"name": "plugin-b",
+				"description": "Plugin B",
+				"source": "./plugin-b",
+				"skills": []
+			}
+		]
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create plugin-a with .lsp.json
+	pluginADir := filepath.Join(repoPath, "plugin-a")
+	if err := os.MkdirAll(pluginADir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	pluginALSP := `{
+		"server-a": {
+			"command": "lsp-a",
+			"extensionToLanguage": {".a": "lang-a"}
+		}
+	}`
+	if err := os.WriteFile(filepath.Join(pluginADir, ".lsp.json"), []byte(pluginALSP), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create plugin-b with .lsp.json
+	pluginBDir := filepath.Join(repoPath, "plugin-b")
+	if err := os.MkdirAll(pluginBDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	pluginBLSP := `{
+		"server-b": {
+			"command": "lsp-b",
+			"extensionToLanguage": {".b": "lang-b"}
+		}
+	}`
+	if err := os.WriteFile(filepath.Join(pluginBDir, ".lsp.json"), []byte(pluginBLSP), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	servers, err := ParseLSPServers(repoPath)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if len(servers) != 2 {
+		t.Fatalf("expected 2 servers, got %d", len(servers))
+	}
+
+	// Sort for consistent testing
+	sort.Slice(servers, func(i, j int) bool {
+		return servers[i].Name < servers[j].Name
+	})
+
+	if servers[0].Name != "server-a" {
+		t.Errorf("expected 'server-a', got '%s'", servers[0].Name)
+	}
+	if servers[0].Command != "lsp-a" {
+		t.Errorf("expected command 'lsp-a', got '%s'", servers[0].Command)
+	}
+	if servers[1].Name != "server-b" {
+		t.Errorf("expected 'server-b', got '%s'", servers[1].Name)
+	}
+	if servers[1].Command != "lsp-b" {
+		t.Errorf("expected command 'lsp-b', got '%s'", servers[1].Command)
+	}
+}
+
+func TestParseLSPServers_PluginLevelOverriddenByRepoLevel(t *testing.T) {
+	pluginsDir := t.TempDir()
+
+	repoPath := filepath.Join(pluginsDir, "test-repo")
+	if err := os.MkdirAll(filepath.Join(repoPath, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repoPath, ".claude-plugin"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create marketplace.json
+	marketplace := `{
+		"name": "test-repo",
+		"owner": {"name": "Test", "email": "test@example.com"},
+		"plugins": [
+			{
+				"name": "plugin",
+				"description": "Plugin",
+				"source": "./plugin",
+				"skills": []
+			}
+		]
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create plugin directory with .lsp.json (lowest precedence)
+	pluginDir := filepath.Join(repoPath, "plugin")
+	if err := os.MkdirAll(pluginDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	pluginLSP := `{
+		"go": {
+			"command": "gopls-from-plugin",
+			"extensionToLanguage": {".go": "go"}
+		},
+		"only-in-plugin": {
+			"command": "plugin-lsp",
+			"extensionToLanguage": {".plugin": "plugin-lang"}
+		}
+	}`
+	if err := os.WriteFile(filepath.Join(pluginDir, ".lsp.json"), []byte(pluginLSP), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create repo-level .lsp.json (highest precedence)
+	repoLSP := `{
+		"go": {
+			"command": "gopls-from-repo",
+			"extensionToLanguage": {".go": "go"}
+		}
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".lsp.json"), []byte(repoLSP), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	servers, err := ParseLSPServers(repoPath)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if len(servers) != 2 {
+		t.Fatalf("expected 2 servers (merged), got %d", len(servers))
+	}
+
+	// Sort for consistent testing
+	sort.Slice(servers, func(i, j int) bool {
+		return servers[i].Name < servers[j].Name
+	})
+
+	// go should be from repo-level (precedence)
+	if servers[0].Name != "go" {
+		t.Errorf("expected 'go', got '%s'", servers[0].Name)
+	}
+	if servers[0].Command != "gopls-from-repo" {
+		t.Errorf("expected repo-level command 'gopls-from-repo', got '%s'", servers[0].Command)
+	}
+
+	// only-in-plugin should be preserved from plugin-level
+	if servers[1].Name != "only-in-plugin" {
+		t.Errorf("expected 'only-in-plugin', got '%s'", servers[1].Name)
+	}
+	if servers[1].Command != "plugin-lsp" {
+		t.Errorf("expected command 'plugin-lsp', got '%s'", servers[1].Command)
+	}
+}
+
 func TestDiscoverSkills_PopulatesLSPServers(t *testing.T) {
 	pluginsDir := t.TempDir()
 

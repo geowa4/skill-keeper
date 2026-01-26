@@ -265,6 +265,31 @@ func TestParseSkillDescription(t *testing.T) {
 			content:  "# Skill\n\n12345678901234567890123456789012345678901234567890123456789012345678901234567890",
 			expected: "12345678901234567890123456789012345678901234567890123456789012345678901234567890",
 		},
+		{
+			name:     "YAML frontmatter with description",
+			content:  "---\nname: pdf\ndescription: Comprehensive PDF manipulation toolkit\n---\n# PDF Processing Guide\n\nSome content.",
+			expected: "Comprehensive PDF manipulation toolkit",
+		},
+		{
+			name:     "YAML frontmatter with quoted description",
+			content:  "---\ndescription: \"Quoted description here\"\n---\n# Skill",
+			expected: "Quoted description here",
+		},
+		{
+			name:     "YAML frontmatter with single-quoted description",
+			content:  "---\ndescription: 'Single quoted description'\n---\n# Skill",
+			expected: "Single quoted description",
+		},
+		{
+			name:     "YAML frontmatter without description field",
+			content:  "---\nname: my-skill\nversion: 1.0\n---\n# My Skill\n\nFallback content.",
+			expected: "",
+		},
+		{
+			name:     "YAML frontmatter long description truncated",
+			content:  "---\ndescription: This is a very long description that exceeds eighty characters and should be truncated to keep output clean.\n---\n# Skill",
+			expected: "This is a very long description that exceeds eighty characters and should be...",
+		},
 	}
 
 	for _, tt := range tests {
