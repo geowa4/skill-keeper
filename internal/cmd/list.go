@@ -13,8 +13,8 @@ import (
 
 var listCmd = &cobra.Command{
 	Use:   "list",
-	Short: "List all available skills and commands",
-	Long:  "List all available skills and commands organized by repository and plugin.",
+	Short: "List all available skills, commands, and agents",
+	Long:  "List all available skills, commands, and agents organized by repository and plugin.",
 	Example: `  skill-keeper list
   skill-keeper list --repo anthropics-skills
   skill-keeper list --plugin document-skills
@@ -32,7 +32,7 @@ func init() {
 type itemJSON struct {
 	Repository  string `json:"repository"`
 	Plugin      string `json:"plugin"`
-	Type        string `json:"type"` // "skill" or "command"
+	Type        string `json:"type"` // "skill", "command", or "agent"
 	Name        string `json:"name"`
 	Description string `json:"description"`
 }
@@ -114,6 +114,20 @@ func listJSON(repos []plugin.Repository) error {
 					Description: c.Description,
 				})
 			}
+
+			// Add agents
+			for _, a := range repo.Agents {
+				if a.PluginName != p.Name {
+					continue
+				}
+				items = append(items, itemJSON{
+					Repository:  repo.Name,
+					Plugin:      p.Name,
+					Type:        "agent",
+					Name:        a.Name,
+					Description: a.Description,
+				})
+			}
 		}
 	}
 
@@ -127,7 +141,7 @@ func listJSON(repos []plugin.Repository) error {
 
 func listTree(repos []plugin.Repository) error {
 	if len(repos) == 0 {
-		fmt.Println("No skills or commands found. Run 'skill-keeper clone <url>' to add a repository.")
+		fmt.Println("No skills, commands, or agents found. Run 'skill-keeper clone <url>' to add a repository.")
 		return nil
 	}
 
@@ -145,13 +159,15 @@ func listTree(repos []plugin.Repository) error {
 
 			skills := resolvePluginSkills(repo, p)
 			commands := resolvePluginCommands(repo, p)
+			agents := resolvePluginAgents(repo, p)
 
 			hasSkills := len(skills) > 0
 			hasCommands := len(commands) > 0
+			hasAgents := len(agents) > 0
 
 			// Display Skills sub-tree
 			if hasSkills {
-				isLastCategory := !hasCommands
+				isLastCategory := !hasCommands && !hasAgents
 				categoryPrefix := "├── "
 				categoryChildPrefix := "│   "
 				if isLastCategory {
@@ -176,8 +192,13 @@ func listTree(repos []plugin.Repository) error {
 
 			// Display Commands sub-tree
 			if hasCommands {
-				categoryPrefix := "└── "
-				categoryChildPrefix := "    "
+				isLastCategory := !hasAgents
+				categoryPrefix := "├── "
+				categoryChildPrefix := "│   "
+				if isLastCategory {
+					categoryPrefix = "└── "
+					categoryChildPrefix = "    "
+				}
 				fmt.Printf("%s%sCommands\n", childPrefix, categoryPrefix)
 
 				for ci, c := range commands {
@@ -190,6 +211,26 @@ func listTree(repos []plugin.Repository) error {
 						fmt.Printf("%s%s%s%s - %s\n", childPrefix, categoryChildPrefix, itemPrefix, c.Name, c.Description)
 					} else {
 						fmt.Printf("%s%s%s%s\n", childPrefix, categoryChildPrefix, itemPrefix, c.Name)
+					}
+				}
+			}
+
+			// Display Agents sub-tree
+			if hasAgents {
+				categoryPrefix := "└── "
+				categoryChildPrefix := "    "
+				fmt.Printf("%s%sAgents\n", childPrefix, categoryPrefix)
+
+				for ai, a := range agents {
+					isLastAgent := ai == len(agents)-1
+					itemPrefix := "├── "
+					if isLastAgent {
+						itemPrefix = "└── "
+					}
+					if a.Description != "" {
+						fmt.Printf("%s%s%s%s - %s\n", childPrefix, categoryChildPrefix, itemPrefix, a.Name, a.Description)
+					} else {
+						fmt.Printf("%s%s%s%s\n", childPrefix, categoryChildPrefix, itemPrefix, a.Name)
 					}
 				}
 			}
@@ -217,6 +258,13 @@ func listPlain(repos []plugin.Repository) error {
 				parts := []string{repo.Name, p.Name, "command", c.Name, c.Description}
 				fmt.Println(strings.Join(parts, "\t"))
 			}
+
+			// List agents
+			agents := resolvePluginAgents(repo, p)
+			for _, a := range agents {
+				parts := []string{repo.Name, p.Name, "agent", a.Name, a.Description}
+				fmt.Println(strings.Join(parts, "\t"))
+			}
 		}
 	}
 	return nil
@@ -239,6 +287,16 @@ func resolvePluginCommands(repo plugin.Repository, p plugin.Plugin) []plugin.Com
 	for _, c := range allCommands {
 		if c.PluginName == p.Name {
 			filtered = append(filtered, c)
+		}
+	}
+	return filtered
+}
+
+func resolvePluginAgents(repo plugin.Repository, p plugin.Plugin) []plugin.Agent {
+	var filtered []plugin.Agent
+	for _, a := range repo.Agents {
+		if a.PluginName == p.Name {
+			filtered = append(filtered, a)
 		}
 	}
 	return filtered

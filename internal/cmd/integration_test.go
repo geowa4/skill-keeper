@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/geowa4/skill-keeper/internal/bundle"
+	"github.com/geowa4/skill-keeper/internal/lsp"
 	"github.com/geowa4/skill-keeper/internal/mcp"
 	"github.com/geowa4/skill-keeper/internal/plugin"
 	"github.com/geowa4/skill-keeper/internal/symlink"
@@ -2059,5 +2060,669 @@ func TestIntegration_LinkHooksWithSkillsAndMCP(t *testing.T) {
 	}
 	if !strings.Contains(string(settingsData), "Stop") {
 		t.Error("hooks not linked correctly")
+	}
+}
+
+// --- Agent Integration Tests ---
+
+// testAgent defines an agent fixture for testing.
+type testAgent struct {
+	name        string
+	description string
+}
+
+// createTestRepoWithAgents creates a test repository with agents.
+func createTestRepoWithAgents(t *testing.T, pluginsDir, repoName string, plugins []testPlugin, agents []testAgent) string {
+	t.Helper()
+	repoPath := createTestRepo(t, pluginsDir, repoName, plugins)
+
+	// Only add agents if there are any
+	if len(agents) == 0 {
+		return repoPath
+	}
+
+	// Agents are placed under the plugin source directory
+	for _, p := range plugins {
+		agentsDir := filepath.Join(repoPath, p.source, "agents")
+		if err := os.MkdirAll(agentsDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		for _, a := range agents {
+			// Create agent markdown file with YAML frontmatter
+			content := fmt.Sprintf(`---
+description: %s
+---
+
+# %s
+
+Agent instructions here.
+`, a.description, a.name)
+			if err := os.WriteFile(filepath.Join(agentsDir, a.name+".md"), []byte(content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	return repoPath
+}
+
+func TestIntegration_AgentDiscoveryFromPluginRepos(t *testing.T) {
+	_, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	// Create repo with agents
+	createTestRepoWithAgents(t, pluginsDir, "agents-repo", []testPlugin{
+		{name: "test-plugin", source: "./skills", skills: []testSkill{{name: "dummy", description: "Dummy skill"}}},
+	}, []testAgent{
+		{name: "researcher", description: "Research agent"},
+		{name: "coder", description: "Coding agent"},
+	})
+
+	// Discover skills (which also discovers agents)
+	repos, err := plugin.DiscoverSkills(pluginsDir)
+	if err != nil {
+		t.Fatalf("DiscoverSkills() error: %v", err)
+	}
+
+	if len(repos) != 1 {
+		t.Fatalf("expected 1 repo, got %d", len(repos))
+	}
+
+	if len(repos[0].Agents) != 2 {
+		t.Fatalf("expected 2 agents, got %d", len(repos[0].Agents))
+	}
+
+	// Verify agent metadata
+	agentNames := make(map[string]bool)
+	for _, a := range repos[0].Agents {
+		agentNames[a.Name] = true
+		if a.RepoName != "agents-repo" {
+			t.Errorf("agent %s repo = %q, want agents-repo", a.Name, a.RepoName)
+		}
+	}
+
+	if !agentNames["researcher"] {
+		t.Error("researcher agent not found")
+	}
+	if !agentNames["coder"] {
+		t.Error("coder agent not found")
+	}
+}
+
+func TestIntegration_LinkAgent(t *testing.T) {
+	_, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	// Create repo with agents
+	createTestRepoWithAgents(t, pluginsDir, "agents-repo", []testPlugin{
+		{name: "p", source: "./skills", skills: []testSkill{{name: "s", description: "d"}}},
+	}, []testAgent{
+		{name: "researcher", description: "Research agent"},
+	})
+
+	// Setup link directories
+	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
+	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	agentsDir := filepath.Join(t.TempDir(), ".claude", "agents")
+	mcpTargetDir := t.TempDir()
+
+	// Link an agent
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, ".", ".claude", nil, nil, []string{"researcher"}, nil, nil, nil, nil, "", "", "local", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error: %v", err)
+	}
+
+	// Verify symlink was created
+	linkPath := filepath.Join(agentsDir, "researcher.md")
+	target, err := os.Readlink(linkPath)
+	if err != nil {
+		t.Fatalf("Readlink() error: %v", err)
+	}
+
+	expectedTarget := filepath.Join(pluginsDir, "agents-repo", "skills", "agents", "researcher.md")
+	if target != expectedTarget {
+		t.Errorf("symlink target = %q, want %q", target, expectedTarget)
+	}
+
+	// Verify the agent content is accessible through the symlink
+	agentContent, err := os.ReadFile(linkPath)
+	if err != nil {
+		t.Fatalf("reading agent through symlink: %v", err)
+	}
+	if !strings.Contains(string(agentContent), "Research agent") {
+		t.Errorf("agent content unexpected: %s", agentContent)
+	}
+}
+
+func TestIntegration_LinkAgentNotFound(t *testing.T) {
+	_, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	// Create repo without agents
+	createTestRepo(t, pluginsDir, "no-agents-repo", []testPlugin{
+		{name: "p", source: "./skills", skills: []testSkill{{name: "s", description: "d"}}},
+	})
+
+	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
+	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	agentsDir := filepath.Join(t.TempDir(), ".claude", "agents")
+	mcpTargetDir := t.TempDir()
+
+	// Try to link non-existent agent
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, ".", ".claude", nil, nil, []string{"nonexistent-agent"}, nil, nil, nil, nil, "", "", "local", false)
+	if err == nil {
+		t.Fatal("expected error for non-existent agent")
+	}
+	if !strings.Contains(err.Error(), "nonexistent-agent") {
+		t.Errorf("error message should mention agent name: %v", err)
+	}
+}
+
+func TestIntegration_BundleWithAgents(t *testing.T) {
+	_, _, pluginsDir, bundlesDir := setupIntegrationEnv(t)
+
+	if err := os.MkdirAll(bundlesDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create repo with skills and agents
+	createTestRepoWithAgents(t, pluginsDir, "test-repo", []testPlugin{
+		{
+			name:   "test-plugin",
+			source: "./skills",
+			skills: []testSkill{{name: "pdf", description: "PDF tools"}},
+		},
+	}, []testAgent{
+		{name: "researcher", description: "Research agent"},
+		{name: "coder", description: "Coding agent"},
+	})
+
+	// Create bundle with skill and agents
+	b := bundle.Bundle{
+		Name:        "agents-bundle",
+		Description: "Bundle with agents",
+		Skills: []string{
+			"test-repo/skills/pdf",
+		},
+		Agents: []string{
+			"test-repo/skills/agents/researcher.md",
+			"test-repo/skills/agents/coder.md",
+		},
+	}
+	if err := bundle.Save(bundlesDir, b); err != nil {
+		t.Fatal(err)
+	}
+
+	// Load and verify the bundle
+	loaded, err := bundle.Load(bundlesDir, "agents-bundle")
+	if err != nil {
+		t.Fatalf("bundle.Load() error: %v", err)
+	}
+
+	if len(loaded.Skills) != 1 {
+		t.Errorf("expected 1 skill, got %d", len(loaded.Skills))
+	}
+	if len(loaded.Agents) != 2 {
+		t.Errorf("expected 2 agents in bundle, got %d", len(loaded.Agents))
+	}
+}
+
+func TestIntegration_LinkBundleWithAgents(t *testing.T) {
+	_, _, pluginsDir, bundlesDir := setupIntegrationEnv(t)
+
+	if err := os.MkdirAll(bundlesDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create repo with skills and agents
+	createTestRepoWithAgents(t, pluginsDir, "test-repo", []testPlugin{
+		{
+			name:   "test-plugin",
+			source: "./skills",
+			skills: []testSkill{{name: "pdf", description: "PDF tools"}},
+		},
+	}, []testAgent{
+		{name: "researcher", description: "Research agent"},
+	})
+
+	// Create bundle with skill and agent
+	b := bundle.Bundle{
+		Name:        "full-bundle",
+		Description: "Bundle with agents",
+		Skills: []string{
+			"test-repo/skills/pdf",
+		},
+		Agents: []string{
+			"test-repo/skills/agents/researcher.md",
+		},
+	}
+	if err := bundle.Save(bundlesDir, b); err != nil {
+		t.Fatal(err)
+	}
+
+	// Link the bundle
+	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
+	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	agentsDir := filepath.Join(t.TempDir(), ".claude", "agents")
+	mcpTargetDir := t.TempDir()
+
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, ".", ".claude", nil, nil, nil, nil, nil, nil, []string{"full-bundle"}, "", "", "local", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error: %v", err)
+	}
+
+	// Verify skill was linked
+	skillLink := filepath.Join(skillsDir, "pdf")
+	if _, err := os.Lstat(skillLink); os.IsNotExist(err) {
+		t.Error("skill symlink was not created")
+	}
+
+	// Verify agent was linked
+	agentLink := filepath.Join(agentsDir, "researcher.md")
+	if _, err := os.Lstat(agentLink); os.IsNotExist(err) {
+		t.Error("agent symlink was not created")
+	}
+}
+
+// --- LSP Server Integration Tests ---
+
+// testLSPServer defines an LSP server fixture for testing.
+type testLSPServer struct {
+	name                string
+	command             string
+	args                []string
+	extensionToLanguage map[string]string
+}
+
+// createTestRepoWithLSP creates a test repository with LSP servers defined.
+func createTestRepoWithLSP(t *testing.T, pluginsDir, repoName string, plugins []testPlugin, lspServers []testLSPServer) string {
+	t.Helper()
+	repoPath := createTestRepo(t, pluginsDir, repoName, plugins)
+
+	// Only add .lsp.json if there are servers
+	if len(lspServers) == 0 {
+		return repoPath
+	}
+
+	// Build lspServers object
+	var serverEntries []string
+	for _, s := range lspServers {
+		var fields []string
+		fields = append(fields, fmt.Sprintf(`"command": %q`, s.command))
+		if len(s.args) > 0 {
+			argsJSON, _ := json.Marshal(s.args)
+			fields = append(fields, fmt.Sprintf(`"args": %s`, argsJSON))
+		}
+		if len(s.extensionToLanguage) > 0 {
+			extJSON, _ := json.Marshal(s.extensionToLanguage)
+			fields = append(fields, fmt.Sprintf(`"extensionToLanguage": %s`, extJSON))
+		}
+		serverEntries = append(serverEntries, fmt.Sprintf(`%q: {%s}`, s.name, strings.Join(fields, ", ")))
+	}
+
+	lspJSON := fmt.Sprintf(`{%s}`, strings.Join(serverEntries, ", "))
+	lspPath := filepath.Join(repoPath, ".lsp.json")
+	if err := os.WriteFile(lspPath, []byte(lspJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	return repoPath
+}
+
+func TestIntegration_LSPDiscoveryFromPluginRepos(t *testing.T) {
+	_, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	// Create repo with LSP servers
+	createTestRepoWithLSP(t, pluginsDir, "lsp-repo", []testPlugin{
+		{name: "test-plugin", source: "./skills", skills: []testSkill{{name: "dummy", description: "Dummy skill"}}},
+	}, []testLSPServer{
+		{name: "go", command: "gopls", args: []string{"serve"}, extensionToLanguage: map[string]string{".go": "go"}},
+		{name: "typescript", command: "typescript-language-server", args: []string{"--stdio"}, extensionToLanguage: map[string]string{".ts": "typescript"}},
+	})
+
+	// Discover LSP servers
+	servers, _, err := lsp.LoadAllServers(pluginsDir)
+	if err != nil {
+		t.Fatalf("LoadAllServers() error: %v", err)
+	}
+
+	if len(servers) != 2 {
+		t.Fatalf("expected 2 LSP servers, got %d", len(servers))
+	}
+}
+
+func TestIntegration_LinkLSPServer(t *testing.T) {
+	_, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	// Create repo with LSP servers
+	createTestRepoWithLSP(t, pluginsDir, "lsp-repo", []testPlugin{
+		{name: "p", source: "./skills", skills: []testSkill{{name: "s", description: "d"}}},
+	}, []testLSPServer{
+		{name: "go", command: "gopls", args: []string{"serve"}, extensionToLanguage: map[string]string{".go": "go"}},
+	})
+
+	// Setup link directories
+	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
+	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	agentsDir := filepath.Join(t.TempDir(), ".claude", "agents")
+	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+
+	// Link an LSP server
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, lspTargetDir, ".claude", nil, nil, nil, nil, nil, []string{"go"}, nil, "", "", "local", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error: %v", err)
+	}
+
+	// Verify .lsp.json was created
+	lspPath := filepath.Join(lspTargetDir, ".lsp.json")
+	if _, err := os.Stat(lspPath); os.IsNotExist(err) {
+		t.Fatal(".lsp.json was not created")
+	}
+
+	// Read and verify contents
+	servers, err := lsp.ReadFile(lspPath)
+	if err != nil {
+		t.Fatalf("ReadFile() error: %v", err)
+	}
+	if len(servers) != 1 {
+		t.Fatalf("expected 1 server in .lsp.json, got %d", len(servers))
+	}
+	if servers[0].Name != "go" {
+		t.Errorf("server name = %q, want go", servers[0].Name)
+	}
+	if servers[0].Command != "gopls" {
+		t.Errorf("server command = %q, want gopls", servers[0].Command)
+	}
+}
+
+func TestIntegration_LinkLSPServerNotFound(t *testing.T) {
+	_, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	// Create repo without LSP servers
+	createTestRepo(t, pluginsDir, "no-lsp-repo", []testPlugin{
+		{name: "p", source: "./skills", skills: []testSkill{{name: "s", description: "d"}}},
+	})
+
+	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
+	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	agentsDir := filepath.Join(t.TempDir(), ".claude", "agents")
+	mcpTargetDir := t.TempDir()
+	lspTargetDir := t.TempDir()
+
+	// Try to link non-existent LSP server
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, lspTargetDir, ".claude", nil, nil, nil, nil, nil, []string{"nonexistent-lsp"}, nil, "", "", "local", false)
+	if err == nil {
+		t.Fatal("expected error for non-existent LSP server")
+	}
+	if !strings.Contains(err.Error(), "nonexistent-lsp") {
+		t.Errorf("error message should mention server name: %v", err)
+	}
+}
+
+func TestIntegration_BundleWithLSPServers(t *testing.T) {
+	_, _, pluginsDir, bundlesDir := setupIntegrationEnv(t)
+
+	if err := os.MkdirAll(bundlesDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create repo with skills and LSP servers
+	createTestRepoWithLSP(t, pluginsDir, "test-repo", []testPlugin{
+		{
+			name:   "test-plugin",
+			source: "./skills",
+			skills: []testSkill{{name: "pdf", description: "PDF tools"}},
+		},
+	}, []testLSPServer{
+		{name: "go", command: "gopls"},
+		{name: "typescript", command: "typescript-language-server"},
+	})
+
+	// Create bundle with skill and LSP servers
+	b := bundle.Bundle{
+		Name:        "lsp-bundle",
+		Description: "Bundle with LSP servers",
+		Skills: []string{
+			"test-repo/skills/pdf",
+		},
+		LSPServers: []string{
+			"go",
+			"typescript",
+		},
+	}
+	if err := bundle.Save(bundlesDir, b); err != nil {
+		t.Fatal(err)
+	}
+
+	// Load and verify the bundle
+	loaded, err := bundle.Load(bundlesDir, "lsp-bundle")
+	if err != nil {
+		t.Fatalf("bundle.Load() error: %v", err)
+	}
+
+	if len(loaded.Skills) != 1 {
+		t.Errorf("expected 1 skill, got %d", len(loaded.Skills))
+	}
+	if len(loaded.LSPServers) != 2 {
+		t.Errorf("expected 2 LSP servers in bundle, got %d", len(loaded.LSPServers))
+	}
+}
+
+// --- Full Workflow Integration Tests ---
+
+// TestIntegration_AllSixResourceTypes tests linking all six resource types together.
+func TestIntegration_AllSixResourceTypes(t *testing.T) {
+	_, _, pluginsDir, bundlesDir := setupIntegrationEnv(t)
+
+	if err := os.MkdirAll(bundlesDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create a comprehensive test repository with all resource types
+	repoPath := createTestRepo(t, pluginsDir, "full-repo", []testPlugin{
+		{
+			name:        "full-plugin",
+			description: "Plugin with all resource types",
+			source:      "./skills",
+			skills: []testSkill{
+				{name: "pdf", description: "PDF tools"},
+				{name: "docx", description: "Word tools"},
+			},
+			commands: []testCommand{
+				{name: "review", description: "Code review"},
+				{name: "analyze", description: "Analysis"},
+			},
+		},
+	})
+
+	// Add agents
+	agentsDir := filepath.Join(repoPath, "skills", "agents")
+	if err := os.MkdirAll(agentsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, agent := range []testAgent{
+		{name: "researcher", description: "Research agent"},
+		{name: "coder", description: "Coding agent"},
+	} {
+		content := fmt.Sprintf("---\ndescription: %s\n---\n\n# %s\n", agent.description, agent.name)
+		if err := os.WriteFile(filepath.Join(agentsDir, agent.name+".md"), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Add hooks
+	hooksDir := filepath.Join(repoPath, "hooks")
+	if err := os.MkdirAll(hooksDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	hooksJSON := `{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "./verify.sh"}]}]}}`
+	if err := os.WriteFile(filepath.Join(hooksDir, "hooks.json"), []byte(hooksJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Add MCP servers
+	mcpJSON := `{"mcpServers": {"github-tools": {"type": "stdio", "command": "npx", "args": ["-y", "@github/mcp"]}}}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "mcp-servers.json"), []byte(mcpJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Add LSP servers
+	lspJSON := `{"go": {"command": "gopls", "args": ["serve"]}}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".lsp.json"), []byte(lspJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create a bundle with all six resource types
+	b := bundle.Bundle{
+		Name:        "complete-bundle",
+		Description: "Bundle with all six resource types",
+		Skills: []string{
+			"full-repo/skills/pdf",
+			"full-repo/skills/docx",
+		},
+		Commands: []string{
+			"full-repo/skills/commands/review.md",
+			"full-repo/skills/commands/analyze.md",
+		},
+		Agents: []string{
+			"full-repo/skills/agents/researcher.md",
+			"full-repo/skills/agents/coder.md",
+		},
+		Hooks: []string{
+			"full-repo",
+		},
+		MCPServers: []string{
+			"github-tools",
+		},
+		LSPServers: []string{
+			"go",
+		},
+	}
+	if err := bundle.Save(bundlesDir, b); err != nil {
+		t.Fatal(err)
+	}
+
+	// Setup link directories
+	projectDir := t.TempDir()
+	skillsDir := filepath.Join(projectDir, ".claude", "skills")
+	commandsDir := filepath.Join(projectDir, ".claude", "commands")
+	agentsLinkDir := filepath.Join(projectDir, ".claude", "agents")
+	hooksTargetDir := filepath.Join(projectDir, ".claude")
+
+	// Link the bundle
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsLinkDir, projectDir, projectDir, hooksTargetDir, nil, nil, nil, nil, nil, nil, []string{"complete-bundle"}, "", "", "local", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error: %v", err)
+	}
+
+	// Verify skills were linked
+	for _, skillName := range []string{"pdf", "docx"} {
+		linkPath := filepath.Join(skillsDir, skillName)
+		if _, err := os.Lstat(linkPath); os.IsNotExist(err) {
+			t.Errorf("skill %s was not linked", skillName)
+		}
+	}
+
+	// Verify commands were linked
+	for _, cmdName := range []string{"review", "analyze"} {
+		linkPath := filepath.Join(commandsDir, cmdName+".md")
+		if _, err := os.Lstat(linkPath); os.IsNotExist(err) {
+			t.Errorf("command %s was not linked", cmdName)
+		}
+	}
+
+	// Verify agents were linked
+	for _, agentName := range []string{"researcher", "coder"} {
+		linkPath := filepath.Join(agentsLinkDir, agentName+".md")
+		if _, err := os.Lstat(linkPath); os.IsNotExist(err) {
+			t.Errorf("agent %s was not linked", agentName)
+		}
+	}
+
+	// Verify hooks were linked
+	settingsPath := filepath.Join(hooksTargetDir, "settings.local.json")
+	settingsData, err := os.ReadFile(settingsPath)
+	if err != nil {
+		t.Fatalf("hooks settings file not created: %v", err)
+	}
+	if !strings.Contains(string(settingsData), "Stop") {
+		t.Error("hooks not linked correctly")
+	}
+
+	// Verify MCP servers were linked
+	mcpPath := filepath.Join(projectDir, ".mcp.json")
+	mcpServers, err := mcp.ReadFile(mcpPath)
+	if err != nil {
+		t.Fatalf("MCP file not created: %v", err)
+	}
+	if len(mcpServers) != 1 || mcpServers[0].Name != "github-tools" {
+		t.Error("MCP server not linked correctly")
+	}
+
+	// Verify LSP servers were linked
+	lspPath := filepath.Join(projectDir, ".lsp.json")
+	lspServers, err := lsp.ReadFile(lspPath)
+	if err != nil {
+		t.Fatalf("LSP file not created: %v", err)
+	}
+	if len(lspServers) != 1 || lspServers[0].Name != "go" {
+		t.Error("LSP server not linked correctly")
+	}
+
+	t.Log("Successfully linked all six resource types from bundle")
+}
+
+// TestIntegration_ListWithAllResourceTypes verifies the list command shows all resource types.
+func TestIntegration_ListWithAllResourceTypes(t *testing.T) {
+	_, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	// Create a comprehensive test repository
+	repoPath := createTestRepo(t, pluginsDir, "list-test-repo", []testPlugin{
+		{
+			name:   "list-plugin",
+			source: "./skills",
+			skills: []testSkill{
+				{name: "pdf", description: "PDF tools"},
+			},
+			commands: []testCommand{
+				{name: "review", description: "Code review"},
+			},
+		},
+	})
+
+	// Add agents
+	agentsDir := filepath.Join(repoPath, "skills", "agents")
+	if err := os.MkdirAll(agentsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	agentContent := "---\ndescription: Research agent\n---\n\n# researcher\n"
+	if err := os.WriteFile(filepath.Join(agentsDir, "researcher.md"), []byte(agentContent), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Discover all resources
+	repos, err := plugin.DiscoverSkills(pluginsDir)
+	if err != nil {
+		t.Fatalf("DiscoverSkills() error: %v", err)
+	}
+
+	if len(repos) != 1 {
+		t.Fatalf("expected 1 repo, got %d", len(repos))
+	}
+
+	// Verify skills
+	skills := plugin.ResolveSkills(repos[0])
+	if len(skills) != 1 || skills[0].Name != "pdf" {
+		t.Errorf("skills not discovered correctly: %v", skills)
+	}
+
+	// Verify commands
+	commands := plugin.ResolveCommands(repos[0])
+	if len(commands) != 1 || commands[0].Name != "review" {
+		t.Errorf("commands not discovered correctly: %v", commands)
+	}
+
+	// Verify agents
+	if len(repos[0].Agents) != 1 || repos[0].Agents[0].Name != "researcher" {
+		t.Errorf("agents not discovered correctly: %v", repos[0].Agents)
 	}
 }
