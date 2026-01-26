@@ -8,6 +8,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/geowa4/skill-keeper/internal/bundle"
 	"github.com/geowa4/skill-keeper/internal/config"
+	"github.com/geowa4/skill-keeper/internal/hooks"
+	"github.com/geowa4/skill-keeper/internal/lsp"
 	"github.com/geowa4/skill-keeper/internal/mcp"
 	"github.com/geowa4/skill-keeper/internal/output"
 	"github.com/geowa4/skill-keeper/internal/plugin"
@@ -22,7 +24,11 @@ var linkCmd = &cobra.Command{
 	Long:  "Create symlinks to skills in the link directory. When run interactively without flags, displays a tree selection UI.",
 	Example: `  skill-keeper link
   skill-keeper link --skill pdf --skill custom-skill --command review
+  skill-keeper link --agent researcher --agent coder
+  skill-keeper link --hooks my-hooks-repo
+  skill-keeper link --hooks my-hooks-repo --hooks-scope shared
   skill-keeper link --mcp github-tools --mcp slack-bot
+  skill-keeper link --lsp go --lsp typescript
   skill-keeper link --bundle my-bundle --bundle another-bundle
   skill-keeper link --target-dir ./my-project/.claude
   skill-keeper link --dry-run`,
@@ -34,9 +40,13 @@ func init() {
 	linkCmd.Flags().Bool("dry-run", false, "Show what would be linked without creating symlinks")
 	linkCmd.Flags().StringSlice("skill", nil, "Link specific skill(s) by name (can be repeated)")
 	linkCmd.Flags().StringSlice("command", nil, "Link specific command(s) by name (can be repeated)")
+	linkCmd.Flags().StringSlice("agent", nil, "Link specific agent(s) by name (can be repeated)")
+	linkCmd.Flags().StringSlice("hooks", nil, "Link hooks from repository by name (can be repeated)")
+	linkCmd.Flags().String("hooks-scope", "local", "Scope for hooks: 'local' (settings.local.json, gitignored) or 'shared' (settings.json, committed)")
 	linkCmd.Flags().StringSlice("mcp", nil, "Link MCP server(s) by name to .mcp.json (can be repeated)")
-	linkCmd.Flags().StringSlice("bundle", nil, "Link all skills/commands from bundle(s) (can be repeated)")
-	linkCmd.Flags().String("plugin", "", "Link all skills and commands from a plugin")
+	linkCmd.Flags().StringSlice("lsp", nil, "Link LSP server(s) by name to .lsp.json (can be repeated)")
+	linkCmd.Flags().StringSlice("bundle", nil, "Link all skills/commands/agents from bundle(s) (can be repeated)")
+	linkCmd.Flags().String("plugin", "", "Link all skills, commands, and agents from a plugin")
 	linkCmd.Flags().String("repo", "", "Disambiguate by specifying repository")
 	rootCmd.AddCommand(linkCmd)
 }
@@ -45,9 +55,11 @@ func runLinkInteractive(cmd *cobra.Command, args []string) error {
 	pluginsDir := config.PluginsDir()
 	linkDir := config.LinkDir()
 	commandsLinkDir := config.CommandsLinkDir()
+	agentsLinkDir := config.AgentsLinkDir()
 	if targetDir, _ := cmd.Flags().GetString("target-dir"); targetDir != "" {
 		linkDir = filepath.Join(targetDir, "skills")
 		commandsLinkDir = filepath.Join(targetDir, "commands")
+		agentsLinkDir = filepath.Join(targetDir, "agents")
 	}
 	dryRun, _ := cmd.Flags().GetBool("dry-run")
 
@@ -55,19 +67,27 @@ func runLinkInteractive(cmd *cobra.Command, args []string) error {
 	skillNames, _ := cmd.Flags().GetStringSlice("skill")
 	commandNames, _ := cmd.Flags().GetStringSlice("command")
 	mcpNames, _ := cmd.Flags().GetStringSlice("mcp")
+	lspNames, _ := cmd.Flags().GetStringSlice("lsp")
 	bundleNames, _ := cmd.Flags().GetStringSlice("bundle")
+	agentNames, _ := cmd.Flags().GetStringSlice("agent")
+	hookRepoNames, _ := cmd.Flags().GetStringSlice("hooks")
+	hooksScope, _ := cmd.Flags().GetString("hooks-scope")
 	pluginName, _ := cmd.Flags().GetString("plugin")
 	repoFilter, _ := cmd.Flags().GetString("repo")
 
-	// Determine target directory for .mcp.json
+	// Determine target directory for .mcp.json, .lsp.json, and hooks settings
 	mcpTargetDir := "."
+	lspTargetDir := "."
+	hooksTargetDir := ".claude"
 	if targetDir, _ := cmd.Flags().GetString("target-dir"); targetDir != "" {
 		mcpTargetDir = filepath.Dir(targetDir)
+		lspTargetDir = filepath.Dir(targetDir)
+		hooksTargetDir = targetDir
 	}
 
 	// If any non-interactive flags are provided, handle them
-	if len(skillNames) > 0 || len(commandNames) > 0 || len(mcpNames) > 0 || len(bundleNames) > 0 || pluginName != "" {
-		return runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir, skillNames, commandNames, mcpNames, bundleNames, pluginName, repoFilter, dryRun)
+	if len(skillNames) > 0 || len(commandNames) > 0 || len(mcpNames) > 0 || len(lspNames) > 0 || len(bundleNames) > 0 || len(agentNames) > 0 || len(hookRepoNames) > 0 || pluginName != "" {
+		return runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir, skillNames, commandNames, agentNames, hookRepoNames, mcpNames, lspNames, bundleNames, pluginName, repoFilter, hooksScope, dryRun)
 	}
 
 	// Otherwise, require interactive mode
@@ -98,9 +118,9 @@ func runLinkInteractive(cmd *cobra.Command, args []string) error {
 	}
 
 	items := result.SelectedItems()
-	totalCount := len(items.Skills) + len(items.Commands)
+	totalCount := len(items.Skills) + len(items.Commands) + len(items.Agents)
 	if totalCount == 0 {
-		fmt.Println("No skills or commands selected.")
+		fmt.Println("No skills, commands, or agents selected.")
 		return nil
 	}
 
@@ -115,6 +135,12 @@ func runLinkInteractive(cmd *cobra.Command, args []string) error {
 			fmt.Printf("Would link %d command%s to %s:\n", len(items.Commands), pluralS(len(items.Commands)), commandsLinkDir)
 			for _, c := range items.Commands {
 				fmt.Printf("  %s -> %s\n", c.Name, c.ItemPath)
+			}
+		}
+		if len(items.Agents) > 0 {
+			fmt.Printf("Would link %d agent%s to %s:\n", len(items.Agents), pluralS(len(items.Agents)), agentsLinkDir)
+			for _, a := range items.Agents {
+				fmt.Printf("  %s -> %s\n", a.Name, a.ItemPath)
 			}
 		}
 		return nil
@@ -136,6 +162,14 @@ func runLinkInteractive(cmd *cobra.Command, args []string) error {
 		}
 	}
 
+	// Link agents
+	for _, a := range items.Agents {
+		linkPath := filepath.Join(agentsLinkDir, a.Name+".md")
+		if err := symlink.Create(linkPath, a.ItemPath); err != nil {
+			return fmt.Errorf("linking agent %s: %w", a.Name, err)
+		}
+	}
+
 	// Print success messages
 	if len(items.Skills) > 0 {
 		fmt.Printf("Linked %d skill%s to %s/:\n", len(items.Skills), pluralS(len(items.Skills)), linkDir)
@@ -149,32 +183,49 @@ func runLinkInteractive(cmd *cobra.Command, args []string) error {
 			fmt.Printf("  %s -> %s\n", c.Name, c.ItemPath)
 		}
 	}
+	if len(items.Agents) > 0 {
+		fmt.Printf("Linked %d agent%s to %s/:\n", len(items.Agents), pluralS(len(items.Agents)), agentsLinkDir)
+		for _, a := range items.Agents {
+			fmt.Printf("  %s -> %s\n", a.Name, a.ItemPath)
+		}
+	}
 	return nil
 }
 
-func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir string, skillNames, commandNames, mcpNames, bundleNames []string, pluginName, repoFilter string, dryRun bool) error {
+func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, lspTargetDir, hooksTargetDir string, skillNames, commandNames, agentNames, hookRepoNames, mcpNames, lspNames, bundleNames []string, pluginName, repoFilter, hooksScope string, dryRun bool) error {
 	bundlesDir := config.BundlesDir()
 
 	repos, err := plugin.DiscoverSkills(pluginsDir)
 	if err != nil {
 		return err
 	}
-	if len(repos) == 0 && len(bundleNames) == 0 && len(mcpNames) == 0 {
+	if len(repos) == 0 && len(bundleNames) == 0 && len(mcpNames) == 0 && len(lspNames) == 0 && len(hookRepoNames) == 0 {
 		return fmt.Errorf("no repositories found in %s; run 'skill-keeper clone <url>' first", pluginsDir)
 	}
 
 	var skillsToLink []plugin.Skill
 	var commandsToLink []plugin.Command
+	var agentsToLink []plugin.Agent
 	var mcpServersToLink []plugin.MCPServer
+	var lspServersToLink []plugin.LSPServer
+	var hooksToLink []plugin.Hook
 
 	// Track bundle-resolved paths separately (they use full paths, not plugin.Skill/Command)
 	var bundleSkillPaths []string
 	var bundleSkillNames []string
 	var bundleCommandPaths []string
 	var bundleCommandNames []string
+	var bundleAgentPaths []string
+	var bundleAgentNames []string
 
 	// Track bundle MCP server names (to resolve later with all available servers)
 	var bundleMCPServerNames []string
+
+	// Track bundle LSP server names (to resolve later)
+	var bundleLSPServerNames []string
+
+	// Track bundle hook repo names (to resolve later)
+	var bundleHookRepoNames []string
 
 	// Handle --bundle flags
 	for _, bundleName := range bundleNames {
@@ -183,8 +234,8 @@ func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir st
 			return fmt.Errorf("bundle '%s' not found", bundleName)
 		}
 
-		if len(b.Skills) == 0 && len(b.Commands) == 0 && len(b.MCPServers) == 0 {
-			return fmt.Errorf("bundle '%s' has no skills, commands, or MCP servers defined", bundleName)
+		if len(b.Skills) == 0 && len(b.Commands) == 0 && len(b.MCPServers) == 0 && len(b.LSPServers) == 0 && len(b.Agents) == 0 && len(b.Hooks) == 0 {
+			return fmt.Errorf("bundle '%s' has no skills, commands, agents, hooks, MCP servers, or LSP servers defined", bundleName)
 		}
 
 		// Verify all skills exist before linking any
@@ -207,8 +258,24 @@ func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir st
 			bundleCommandNames = append(bundleCommandNames, bundle.CommandName(b.Commands[i]))
 		}
 
+		// Verify all agents exist before linking any
+		agentPaths := bundle.ResolveAgentPaths(b, pluginsDir)
+		for i, path := range agentPaths {
+			if _, err := os.Stat(path); os.IsNotExist(err) {
+				return fmt.Errorf("agent path not found: %s (from bundle reference '%s')", path, b.Agents[i])
+			}
+			bundleAgentPaths = append(bundleAgentPaths, path)
+			bundleAgentNames = append(bundleAgentNames, bundle.AgentName(b.Agents[i]))
+		}
+
 		// Collect MCP server names from bundle (resolve later with all available servers)
 		bundleMCPServerNames = append(bundleMCPServerNames, b.MCPServers...)
+
+		// Collect LSP server names from bundle (resolve later with all available servers)
+		bundleLSPServerNames = append(bundleLSPServerNames, b.LSPServers...)
+
+		// Collect hook repo names from bundle
+		bundleHookRepoNames = append(bundleHookRepoNames, b.Hooks...)
 	}
 
 	// Handle --plugin flag
@@ -244,9 +311,16 @@ func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir st
 					commandsToLink = append(commandsToLink, c)
 				}
 			}
+
+			// Resolve all agents for this plugin
+			for _, a := range repo.Agents {
+				if a.PluginName == pluginName {
+					agentsToLink = append(agentsToLink, a)
+				}
+			}
 		}
 
-		if len(skillsToLink) == 0 && len(commandsToLink) == 0 {
+		if len(skillsToLink) == 0 && len(commandsToLink) == 0 && len(agentsToLink) == 0 {
 			if repoFilter != "" {
 				return fmt.Errorf("plugin '%s' not found in repository '%s'", pluginName, repoFilter)
 			}
@@ -277,6 +351,46 @@ func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir st
 			commandsToLink = append(commandsToLink, matches[0])
 		default:
 			return ambiguousCommandError(commandName, matches)
+		}
+	}
+
+	// Handle --agent flags
+	for _, agentName := range agentNames {
+		matches := findAgentMatches(repos, agentName, repoFilter)
+		switch len(matches) {
+		case 0:
+			return fmt.Errorf("agent '%s' not found", agentName)
+		case 1:
+			agentsToLink = append(agentsToLink, matches[0])
+		default:
+			return ambiguousAgentError(agentName, matches)
+		}
+	}
+
+	// Handle --hooks flags and bundle hook repo names
+	if len(hookRepoNames) > 0 || len(bundleHookRepoNames) > 0 {
+		// Combine all hook repo names (from flags and bundles)
+		allHookRepoNames := make(map[string]bool)
+		for _, name := range hookRepoNames {
+			allHookRepoNames[name] = true
+		}
+		for _, name := range bundleHookRepoNames {
+			allHookRepoNames[name] = true
+		}
+
+		// Resolve hooks from each requested repo
+		for repoName := range allHookRepoNames {
+			found := false
+			for _, repo := range repos {
+				if repo.Name == repoName {
+					hooksToLink = append(hooksToLink, repo.Hooks...)
+					found = true
+					break
+				}
+			}
+			if !found {
+				return fmt.Errorf("hooks repository '%s' not found", repoName)
+			}
 		}
 	}
 
@@ -323,12 +437,58 @@ func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir st
 		}
 	}
 
+	// Handle --lsp flags and bundle LSP servers
+	if len(lspNames) > 0 || len(bundleLSPServerNames) > 0 {
+		// Load all LSP servers from plugins
+		allLSPServers, conflicts, err := lsp.LoadAllServers(pluginsDir)
+		if err != nil {
+			return fmt.Errorf("loading LSP servers: %w", err)
+		}
+
+		// Print any conflicts as warnings (non-fatal)
+		for _, c := range conflicts {
+			fmt.Printf("Warning: LSP server '%s' from %s overrides %s\n",
+				c.Name, c.NewServer.Source, c.OldServer.Source)
+		}
+
+		// Resolve each requested LSP server name from --lsp flags
+		for _, lspName := range lspNames {
+			server, found := findLSPServerByName(allLSPServers, lspName)
+			if !found {
+				return fmt.Errorf("LSP server '%s' not found", lspName)
+			}
+			lspServersToLink = append(lspServersToLink, server)
+		}
+
+		// Resolve LSP servers from bundles
+		for _, lspName := range bundleLSPServerNames {
+			server, found := findLSPServerByName(allLSPServers, lspName)
+			if !found {
+				return fmt.Errorf("LSP server '%s' not found (from bundle)", lspName)
+			}
+			// Avoid duplicates if same server specified in both --lsp and bundle
+			alreadyAdded := false
+			for _, existing := range lspServersToLink {
+				if existing.Name == server.Name {
+					alreadyAdded = true
+					break
+				}
+			}
+			if !alreadyAdded {
+				lspServersToLink = append(lspServersToLink, server)
+			}
+		}
+	}
+
 	// Validate we have something to link
 	totalSkills := len(skillsToLink) + len(bundleSkillPaths)
 	totalCommands := len(commandsToLink) + len(bundleCommandPaths)
+	totalAgents := len(agentsToLink) + len(bundleAgentPaths)
 	totalMCPServers := len(mcpServersToLink)
-	if totalSkills == 0 && totalCommands == 0 && totalMCPServers == 0 {
-		return fmt.Errorf("no skills, commands, or MCP servers specified to link")
+	totalLSPServers := len(lspServersToLink)
+	totalHooks := len(hooksToLink)
+	if totalSkills == 0 && totalCommands == 0 && totalAgents == 0 && totalMCPServers == 0 && totalLSPServers == 0 && totalHooks == 0 {
+		return fmt.Errorf("no skills, commands, agents, hooks, MCP servers, or LSP servers specified to link")
 	}
 
 	// Dry-run output
@@ -357,11 +517,45 @@ func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir st
 				fmt.Printf("  %s -> %s\n", bundleCommandNames[i], path)
 			}
 		}
+		if len(agentsToLink) > 0 {
+			fmt.Printf("Would link %d agent%s to %s:\n", len(agentsToLink), pluralS(len(agentsToLink)), agentsLinkDir)
+			for _, a := range agentsToLink {
+				fmt.Printf("  %s -> %s\n", a.Name, a.Path)
+			}
+		}
+		if len(bundleAgentPaths) > 0 {
+			fmt.Printf("Would link %d agent%s from bundles to %s:\n", len(bundleAgentPaths), pluralS(len(bundleAgentPaths)), agentsLinkDir)
+			for i, path := range bundleAgentPaths {
+				fmt.Printf("  %s -> %s\n", bundleAgentNames[i], path)
+			}
+		}
+		if len(hooksToLink) > 0 {
+			settingsFile := "settings.local.json"
+			if hooksScope == "shared" {
+				settingsFile = "settings.json"
+			}
+			hooksPath := filepath.Join(hooksTargetDir, settingsFile)
+			fmt.Printf("Would link %d hook%s to %s:\n", len(hooksToLink), pluralS(len(hooksToLink)), hooksPath)
+			for _, h := range hooksToLink {
+				matcher := h.Matcher
+				if matcher == "" {
+					matcher = "*"
+				}
+				fmt.Printf("  %s [%s] (%s)\n", h.Event, matcher, h.RepoName)
+			}
+		}
 		if len(mcpServersToLink) > 0 {
 			mcpPath := filepath.Join(mcpTargetDir, ".mcp.json")
 			fmt.Printf("Would link %d MCP server%s to %s:\n", len(mcpServersToLink), pluralS(len(mcpServersToLink)), mcpPath)
 			for _, s := range mcpServersToLink {
 				fmt.Printf("  %s (%s from %s)\n", s.Name, s.Type, s.Source)
+			}
+		}
+		if len(lspServersToLink) > 0 {
+			lspPath := filepath.Join(lspTargetDir, ".lsp.json")
+			fmt.Printf("Would link %d LSP server%s to %s:\n", len(lspServersToLink), pluralS(len(lspServersToLink)), lspPath)
+			for _, s := range lspServersToLink {
+				fmt.Printf("  %s (command: %s from %s)\n", s.Name, s.Command, s.Source)
 			}
 		}
 		return nil
@@ -399,6 +593,41 @@ func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir st
 		}
 	}
 
+	// Actually link agents
+	for _, a := range agentsToLink {
+		linkPath := filepath.Join(agentsLinkDir, a.Name+".md")
+		if err := symlink.Create(linkPath, a.Path); err != nil {
+			return fmt.Errorf("linking agent %s: %w", a.Name, err)
+		}
+	}
+
+	// Link bundle agents
+	for i, path := range bundleAgentPaths {
+		linkPath := filepath.Join(agentsLinkDir, bundleAgentNames[i]+".md")
+		if err := symlink.Create(linkPath, path); err != nil {
+			return fmt.Errorf("linking agent %s: %w", bundleAgentNames[i], err)
+		}
+	}
+
+	// Link hooks to settings file
+	var hookConflicts []hooks.Conflict
+	if len(hooksToLink) > 0 {
+		settingsFile := "settings.local.json"
+		if hooksScope == "shared" {
+			settingsFile = "settings.json"
+		}
+		hooksPath := filepath.Join(hooksTargetDir, settingsFile)
+		// Ensure the target directory exists
+		if err := os.MkdirAll(hooksTargetDir, 0o755); err != nil {
+			return fmt.Errorf("creating hooks target directory: %w", err)
+		}
+		conflicts, err := hooks.MergeInto(hooksPath, hooksToLink)
+		if err != nil {
+			return fmt.Errorf("linking hooks: %w", err)
+		}
+		hookConflicts = conflicts
+	}
+
 	// Link MCP servers to .mcp.json
 	var mcpConflicts []mcp.Conflict
 	if len(mcpServersToLink) > 0 {
@@ -408,6 +637,17 @@ func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir st
 			return fmt.Errorf("linking MCP servers: %w", err)
 		}
 		mcpConflicts = conflicts
+	}
+
+	// Link LSP servers to .lsp.json
+	var lspConflicts []lsp.Conflict
+	if len(lspServersToLink) > 0 {
+		lspPath := filepath.Join(lspTargetDir, ".lsp.json")
+		conflicts, err := lsp.MergeInto(lspPath, lspServersToLink)
+		if err != nil {
+			return fmt.Errorf("linking LSP servers: %w", err)
+		}
+		lspConflicts = conflicts
 	}
 
 	// Print success messages
@@ -454,6 +694,54 @@ func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir st
 		}
 	}
 
+	allAgentNames := make([]string, 0, totalAgents)
+	allAgentPaths := make([]string, 0, totalAgents)
+	for _, a := range agentsToLink {
+		allAgentNames = append(allAgentNames, a.Name)
+		allAgentPaths = append(allAgentPaths, a.Path)
+	}
+	allAgentNames = append(allAgentNames, bundleAgentNames...)
+	allAgentPaths = append(allAgentPaths, bundleAgentPaths...)
+
+	if len(allAgentNames) > 0 {
+		if output.IsInteractive() {
+			fmt.Printf("Linked %d agent%s to %s/:\n", len(allAgentNames), pluralS(len(allAgentNames)), agentsLinkDir)
+			for i, name := range allAgentNames {
+				fmt.Printf("  %s -> %s\n", name, allAgentPaths[i])
+			}
+		} else {
+			for _, name := range allAgentNames {
+				fmt.Println(name)
+			}
+		}
+	}
+
+	if len(hooksToLink) > 0 {
+		settingsFile := "settings.local.json"
+		if hooksScope == "shared" {
+			settingsFile = "settings.json"
+		}
+		hooksPath := filepath.Join(hooksTargetDir, settingsFile)
+		// Print conflict warnings
+		for _, c := range hookConflicts {
+			fmt.Printf("Warning: hook '%s [%s]' overwrote existing config in %s\n", c.Event, c.Matcher, settingsFile)
+		}
+		if output.IsInteractive() {
+			fmt.Printf("Linked %d hook%s to %s:\n", len(hooksToLink), pluralS(len(hooksToLink)), hooksPath)
+			for _, h := range hooksToLink {
+				matcher := h.Matcher
+				if matcher == "" {
+					matcher = "*"
+				}
+				fmt.Printf("  %s [%s] (%s)\n", h.Event, matcher, h.RepoName)
+			}
+		} else {
+			for _, h := range hooksToLink {
+				fmt.Printf("%s:%s\n", h.Event, h.Matcher)
+			}
+		}
+	}
+
 	if len(mcpServersToLink) > 0 {
 		mcpPath := filepath.Join(mcpTargetDir, ".mcp.json")
 		// Print conflict warnings
@@ -467,6 +755,24 @@ func runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, mcpTargetDir st
 			}
 		} else {
 			for _, s := range mcpServersToLink {
+				fmt.Println(s.Name)
+			}
+		}
+	}
+
+	if len(lspServersToLink) > 0 {
+		lspPath := filepath.Join(lspTargetDir, ".lsp.json")
+		// Print conflict warnings
+		for _, c := range lspConflicts {
+			fmt.Printf("Warning: LSP server '%s' overwrote existing config in .lsp.json\n", c.Name)
+		}
+		if output.IsInteractive() {
+			fmt.Printf("Linked %d LSP server%s to %s:\n", len(lspServersToLink), pluralS(len(lspServersToLink)), lspPath)
+			for _, s := range lspServersToLink {
+				fmt.Printf("  %s (command: %s from %s)\n", s.Name, s.Command, s.Source)
+			}
+		} else {
+			for _, s := range lspServersToLink {
 				fmt.Println(s.Name)
 			}
 		}
@@ -525,11 +831,35 @@ func ambiguousCommandError(commandName string, matches []plugin.Command) error {
 	return fmt.Errorf("%s", msg)
 }
 
-func buildTreeFromRepos(repos []plugin.Repository) []*tui.TreeNode {
-	return buildTreeFromReposWithMCP(repos, nil)
+func findAgentMatches(repos []plugin.Repository, agentName, repoFilter string) []plugin.Agent {
+	var matches []plugin.Agent
+	for _, repo := range repos {
+		if repoFilter != "" && repo.Name != repoFilter {
+			continue
+		}
+		for _, a := range repo.Agents {
+			if a.Name == agentName {
+				matches = append(matches, a)
+			}
+		}
+	}
+	return matches
 }
 
-func buildTreeFromReposWithMCP(repos []plugin.Repository, mcpServers []plugin.MCPServer) []*tui.TreeNode {
+func ambiguousAgentError(agentName string, matches []plugin.Agent) error {
+	msg := fmt.Sprintf("Multiple agents named '%s' found:", agentName)
+	for _, m := range matches {
+		msg += fmt.Sprintf("\n  - %s/%s", m.RepoName, filepath.Base(filepath.Dir(m.Path))+"/"+m.Name)
+	}
+	msg += "\nUse --repo to specify which repository."
+	return fmt.Errorf("%s", msg)
+}
+
+func buildTreeFromRepos(repos []plugin.Repository) []*tui.TreeNode {
+	return buildTreeFromReposWithServers(repos, nil, nil)
+}
+
+func buildTreeFromReposWithServers(repos []plugin.Repository, mcpServers []plugin.MCPServer, lspServers []plugin.LSPServer) []*tui.TreeNode {
 	var roots []*tui.TreeNode
 	for _, repo := range repos {
 		repoNode := &tui.TreeNode{
@@ -560,6 +890,14 @@ func buildTreeFromReposWithMCP(repos []plugin.Repository, mcpServers []plugin.MC
 			for _, c := range commands {
 				if c.PluginName == p.Name {
 					pluginCommands = append(pluginCommands, c)
+				}
+			}
+
+			// Filter agents for this plugin (agents are already resolved on repo)
+			var pluginAgents []plugin.Agent
+			for _, a := range repo.Agents {
+				if a.PluginName == p.Name {
+					pluginAgents = append(pluginAgents, a)
 				}
 			}
 
@@ -603,11 +941,67 @@ func buildTreeFromReposWithMCP(repos []plugin.Repository, mcpServers []plugin.MC
 				pluginNode.Children = append(pluginNode.Children, commandsCategoryNode)
 			}
 
-			// Only add plugin node if it has skills or commands
+			// Create Agents category node if there are agents
+			if len(pluginAgents) > 0 {
+				agentsCategoryNode := &tui.TreeNode{
+					Name:     "Agents",
+					NodeType: tui.NodeTypeCategory,
+					Expanded: true,
+				}
+				for _, a := range pluginAgents {
+					agentNode := &tui.TreeNode{
+						Name:       a.Name,
+						NodeType:   tui.NodeTypeAgent,
+						ItemPath:   a.Path,
+						RepoName:   a.RepoName,
+						PluginName: a.PluginName,
+					}
+					agentsCategoryNode.Children = append(agentsCategoryNode.Children, agentNode)
+				}
+				pluginNode.Children = append(pluginNode.Children, agentsCategoryNode)
+			}
+
+			// Only add plugin node if it has skills, commands, or agents
 			if len(pluginNode.Children) > 0 {
 				repoNode.Children = append(repoNode.Children, pluginNode)
 			}
 		}
+
+		// Add Hooks category node at repo level if there are hooks
+		if len(repo.Hooks) > 0 {
+			hooksCategoryNode := &tui.TreeNode{
+				Name:     "Hooks",
+				NodeType: tui.NodeTypeCategory,
+				Expanded: true,
+			}
+			// Group hooks by event name for better display
+			hooksByEvent := make(map[string][]plugin.Hook)
+			for _, h := range repo.Hooks {
+				hooksByEvent[h.Event] = append(hooksByEvent[h.Event], h)
+			}
+			for eventName, eventHooks := range hooksByEvent {
+				for i, h := range eventHooks {
+					// Create a unique name for each hook
+					hookName := eventName
+					if h.Matcher != "" {
+						hookName = fmt.Sprintf("%s [%s]", eventName, h.Matcher)
+					}
+					if len(eventHooks) > 1 {
+						hookName = fmt.Sprintf("%s #%d", hookName, i+1)
+					}
+					hookNode := &tui.TreeNode{
+						Name:       hookName,
+						NodeType:   tui.NodeTypeHook,
+						ItemPath:   h.SourcePath,
+						RepoName:   h.RepoName,
+						PluginName: h.PluginName,
+					}
+					hooksCategoryNode.Children = append(hooksCategoryNode.Children, hookNode)
+				}
+			}
+			repoNode.Children = append(repoNode.Children, hooksCategoryNode)
+		}
+
 		if len(repoNode.Children) > 0 {
 			roots = append(roots, repoNode)
 		}
@@ -630,6 +1024,23 @@ func buildTreeFromReposWithMCP(repos []plugin.Repository, mcpServers []plugin.MC
 		roots = append(roots, mcpRootNode)
 	}
 
+	// Add LSP Servers as a separate top-level node if there are any
+	if len(lspServers) > 0 {
+		lspRootNode := &tui.TreeNode{
+			Name:     "LSP Servers",
+			NodeType: tui.NodeTypeCategory,
+			Expanded: true,
+		}
+		for _, s := range lspServers {
+			serverNode := &tui.TreeNode{
+				Name:     s.Name,
+				NodeType: tui.NodeTypeLSPServer,
+			}
+			lspRootNode.Children = append(lspRootNode.Children, serverNode)
+		}
+		roots = append(roots, lspRootNode)
+	}
+
 	return roots
 }
 
@@ -648,4 +1059,14 @@ func findMCPServerByName(servers []plugin.MCPServer, name string) (plugin.MCPSer
 		}
 	}
 	return plugin.MCPServer{}, false
+}
+
+// findLSPServerByName searches for an LSP server by name in the given slice.
+func findLSPServerByName(servers []plugin.LSPServer, name string) (plugin.LSPServer, bool) {
+	for _, s := range servers {
+		if s.Name == name {
+			return s, true
+		}
+	}
+	return plugin.LSPServer{}, false
 }

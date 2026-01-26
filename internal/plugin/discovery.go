@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -28,13 +29,20 @@ func DiscoverSkills(pluginsDir string) ([]Repository, error) {
 
 		// Parse MCP servers (optional, may not exist)
 		mcpServers, _ := ParseMCPServers(repoPath)
+		// Parse LSP servers (optional, may not exist)
+		lspServers, _ := ParseLSPServers(repoPath)
 
 		repo := Repository{
 			Name:        filepath.Base(repoPath),
 			Path:        repoPath,
 			Marketplace: marketplace,
 			MCPServers:  mcpServers,
+			LSPServers:  lspServers,
 		}
+		// Resolve agents for this repository
+		repo.Agents = ResolveAgents(repo)
+		// Resolve hooks for this repository
+		repo.Hooks = ResolveHooks(repo)
 		repos = append(repos, repo)
 	}
 
@@ -104,6 +112,116 @@ func ResolveCommands(repo Repository) []Command {
 		}
 	}
 	return commands
+}
+
+// ResolveAgents returns all Agent structs for a given repository,
+// autodiscovering .md files from agents/ directories and parsing descriptions from YAML frontmatter.
+func ResolveAgents(repo Repository) []Agent {
+	var agents []Agent
+	for _, p := range repo.Marketplace.Plugins {
+		agentsDir := filepath.Join(repo.Path, p.Source, "agents")
+
+		// Check if agents directory exists
+		if _, err := os.Stat(agentsDir); os.IsNotExist(err) {
+			continue
+		}
+
+		// Walk the agents directory to find .md files
+		entries, err := os.ReadDir(agentsDir)
+		if err != nil {
+			continue
+		}
+
+		for _, entry := range entries {
+			if entry.IsDir() {
+				continue
+			}
+			if !strings.HasSuffix(entry.Name(), ".md") {
+				continue
+			}
+
+			// Extract agent name (filename without .md)
+			agentName := strings.TrimSuffix(entry.Name(), ".md")
+			agentPath := filepath.Join(agentsDir, entry.Name())
+			desc := parseAgentDescription(agentPath)
+
+			agents = append(agents, Agent{
+				Name:        agentName,
+				Description: desc,
+				Path:        agentPath,
+				RepoName:    repo.Name,
+				PluginName:  p.Name,
+			})
+		}
+	}
+	return agents
+}
+
+// parseAgentDescription reads an agent markdown file and extracts the description
+// from YAML frontmatter. It looks for a `description:` field in the frontmatter.
+func parseAgentDescription(agentPath string) string {
+	f, err := os.Open(agentPath)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+
+	scanner := bufio.NewScanner(f)
+
+	// Check for YAML frontmatter (starts with ---)
+	if !scanner.Scan() {
+		return ""
+	}
+	firstLine := strings.TrimSpace(scanner.Text())
+	if firstLine != "---" {
+		// No frontmatter, fall back to first non-heading line
+		return parseDescriptionFromContent(firstLine, scanner)
+	}
+
+	// Parse frontmatter looking for description field
+	descRegex := regexp.MustCompile(`^description:\s*(.+)$`)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "---" {
+			// End of frontmatter
+			break
+		}
+		if matches := descRegex.FindStringSubmatch(line); len(matches) == 2 {
+			desc := strings.Trim(matches[1], `"'`)
+			if len(desc) > 80 {
+				return strings.TrimRight(desc[:77], " ") + "..."
+			}
+			return desc
+		}
+	}
+	return ""
+}
+
+// parseDescriptionFromContent parses description from markdown content (non-frontmatter).
+func parseDescriptionFromContent(firstLine string, scanner *bufio.Scanner) string {
+	// Check first line
+	if firstLine != "" && !strings.HasPrefix(firstLine, "#") {
+		if len(firstLine) > 80 {
+			return strings.TrimRight(firstLine[:77], " ") + "..."
+		}
+		return firstLine
+	}
+
+	// Continue scanning for first non-empty, non-heading line
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" {
+			continue
+		}
+		if strings.HasPrefix(line, "#") {
+			continue
+		}
+		if len(line) > 80 {
+			return strings.TrimRight(line[:77], " ") + "..."
+		}
+		return line
+	}
+	return ""
 }
 
 // parseSkillDescription reads a SKILL.md file and extracts a description.

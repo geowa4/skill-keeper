@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/huh"
 	"github.com/geowa4/skill-keeper/internal/bundle"
 	"github.com/geowa4/skill-keeper/internal/config"
+	"github.com/geowa4/skill-keeper/internal/lsp"
 	"github.com/geowa4/skill-keeper/internal/mcp"
 	"github.com/geowa4/skill-keeper/internal/output"
 	"github.com/geowa4/skill-keeper/internal/plugin"
@@ -82,16 +83,22 @@ func runBundleCreate(cmd *cobra.Command, args []string) error {
 	}
 
 	// Load all MCP servers (from plugins and user config)
-	allServers, _, err := mcp.LoadAllServers(pluginsDir)
+	allMCPServers, _, err := mcp.LoadAllServers(pluginsDir)
 	if err != nil {
 		return err
 	}
 
-	if len(repos) == 0 && len(allServers) == 0 {
-		return fmt.Errorf("no repositories or MCP servers found; run 'skill-keeper clone <url>' or 'skill-keeper mcp add' first")
+	// Load all LSP servers (from plugins)
+	allLSPServers, _, err := lsp.LoadAllServers(pluginsDir)
+	if err != nil {
+		return err
 	}
 
-	roots := buildTreeFromReposWithMCP(repos, allServers)
+	if len(repos) == 0 && len(allMCPServers) == 0 && len(allLSPServers) == 0 {
+		return fmt.Errorf("no repositories, MCP servers, or LSP servers found; run 'skill-keeper clone <url>' or 'skill-keeper mcp add' first")
+	}
+
+	roots := buildTreeFromReposWithServers(repos, allMCPServers, allLSPServers)
 	model := tui.NewTreeModel(roots)
 
 	p := tea.NewProgram(model)
@@ -106,7 +113,7 @@ func runBundleCreate(cmd *cobra.Command, args []string) error {
 	}
 
 	selected := result.SelectedItems()
-	if len(selected.Skills) == 0 && len(selected.Commands) == 0 && len(selected.MCPServers) == 0 {
+	if len(selected.Skills) == 0 && len(selected.Commands) == 0 && len(selected.MCPServers) == 0 && len(selected.Agents) == 0 && len(selected.Hooks) == 0 && len(selected.LSPServers) == 0 {
 		fmt.Println("No items selected. Bundle not created.")
 		return nil
 	}
@@ -139,12 +146,43 @@ func runBundleCreate(cmd *cobra.Command, args []string) error {
 		mcpServerNames = append(mcpServerNames, s.Name)
 	}
 
+	// Build agent references in "repo-name/path/to/agent.md" format
+	var agentRefs []string
+	for _, a := range selected.Agents {
+		// Compute relative path from plugins directory
+		relPath, err := filepath.Rel(pluginsDir, a.ItemPath)
+		if err != nil {
+			relPath = filepath.Join(a.RepoName, a.Name+".md")
+		}
+		agentRefs = append(agentRefs, relPath)
+	}
+
+	// Collect unique repo names for selected hooks
+	// Hooks are stored by repo name in bundles
+	hookRepoSet := make(map[string]bool)
+	for _, h := range selected.Hooks {
+		hookRepoSet[h.RepoName] = true
+	}
+	var hookRepoRefs []string
+	for repoName := range hookRepoSet {
+		hookRepoRefs = append(hookRepoRefs, repoName)
+	}
+
+	// Collect LSP server names
+	var lspServerNames []string
+	for _, s := range selected.LSPServers {
+		lspServerNames = append(lspServerNames, s.Name)
+	}
+
 	b := bundle.Bundle{
 		Name:        name,
 		Description: description,
 		Skills:      skillRefs,
 		Commands:    commandRefs,
 		MCPServers:  mcpServerNames,
+		Agents:      agentRefs,
+		Hooks:       hookRepoRefs,
+		LSPServers:  lspServerNames,
 	}
 
 	bundlesDir := config.BundlesDir()
@@ -152,7 +190,7 @@ func runBundleCreate(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("saving bundle: %w", err)
 	}
 
-	totalItems := len(skillRefs) + len(commandRefs) + len(mcpServerNames)
+	totalItems := len(skillRefs) + len(commandRefs) + len(mcpServerNames) + len(agentRefs) + len(hookRepoRefs) + len(lspServerNames)
 	fmt.Printf("Bundle '%s' created with %d item%s", name, totalItems, pluralS(totalItems))
 	var breakdown []string
 	if len(skillRefs) > 0 {
@@ -161,8 +199,17 @@ func runBundleCreate(cmd *cobra.Command, args []string) error {
 	if len(commandRefs) > 0 {
 		breakdown = append(breakdown, fmt.Sprintf("%d command%s", len(commandRefs), pluralS(len(commandRefs))))
 	}
+	if len(agentRefs) > 0 {
+		breakdown = append(breakdown, fmt.Sprintf("%d agent%s", len(agentRefs), pluralS(len(agentRefs))))
+	}
+	if len(hookRepoRefs) > 0 {
+		breakdown = append(breakdown, fmt.Sprintf("%d hook repo%s", len(hookRepoRefs), pluralS(len(hookRepoRefs))))
+	}
 	if len(mcpServerNames) > 0 {
 		breakdown = append(breakdown, fmt.Sprintf("%d MCP server%s", len(mcpServerNames), pluralS(len(mcpServerNames))))
+	}
+	if len(lspServerNames) > 0 {
+		breakdown = append(breakdown, fmt.Sprintf("%d LSP server%s", len(lspServerNames), pluralS(len(lspServerNames))))
 	}
 	if len(breakdown) > 0 {
 		fmt.Printf(" (")

@@ -51,3 +51,8 @@ func DefaultLinkDir() string {
 func DefaultCommandsLinkDir() string {
 	return filepath.Join(".", ".claude", "commands")
 }
+
+// DefaultAgentsLinkDir returns the default link directory for agents.
+func DefaultAgentsLinkDir() string {
+	return filepath.Join(".", ".claude", "agents")
+}
