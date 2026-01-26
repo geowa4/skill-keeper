@@ -7,9 +7,7 @@ import (
 	"path/filepath"
 )
 
-const mcpServersPath = ".claude-plugin/mcp-servers.json"
-
-// mcpServerJSON represents the JSON structure of an MCP server in mcp-servers.json.
+// mcpServerJSON represents the JSON structure of an MCP server in .mcp.json.
 // This matches the Claude Code .mcp.json format.
 type mcpServerJSON struct {
 	Type    string            `json:"type,omitempty"`
@@ -20,7 +18,7 @@ type mcpServerJSON struct {
 	Env     map[string]string `json:"env,omitempty"`
 }
 
-// mcpServersFile represents the structure of .claude-plugin/mcp-servers.json.
+// mcpServersFile represents the structure of .mcp.json with wrapper format.
 type mcpServersFile struct {
 	MCPServers map[string]mcpServerJSON `json:"mcpServers"`
 }
@@ -32,10 +30,9 @@ type pluginFile struct {
 }
 
 // ParseMCPServers reads and parses MCP servers from a repository path.
-// It checks multiple locations in order of precedence (lowest to highest):
-// 1. Per-plugin .mcp.json files (per Claude plugins spec)
-// 2. Repo-root .claude-plugin/plugin.json (legacy/backward compat)
-// 3. Repo-root .claude-plugin/mcp-servers.json (legacy/backward compat)
+// It checks locations per the official Claude Code plugin spec (lowest to highest precedence):
+// 1. Per-plugin .mcp.json files (at plugin source directory)
+// 2. Inline mcpServers in .claude-plugin/plugin.json (higher precedence)
 // Returns an empty slice if no servers are defined.
 func ParseMCPServers(repoPath string) ([]MCPServer, error) {
 	repoName := filepath.Base(repoPath)
@@ -88,7 +85,7 @@ func ParseMCPServers(repoPath string) ([]MCPServer, error) {
 		}
 	}
 
-	// 2. Check repo-root plugin.json (medium precedence, legacy/backward compat)
+	// 2. Check repo-root plugin.json (higher precedence, per Claude plugins spec)
 	pluginPath := filepath.Join(repoPath, ".claude-plugin", "plugin.json")
 	if data, err := os.ReadFile(pluginPath); err == nil {
 		var pf pluginFile
@@ -107,30 +104,6 @@ func ParseMCPServers(repoPath string) ([]MCPServer, error) {
 				}
 			}
 		}
-	}
-
-	// 3. Check dedicated mcp-servers.json (highest precedence, legacy/backward compat)
-	mcpPath := filepath.Join(repoPath, mcpServersPath)
-	if data, err := os.ReadFile(mcpPath); err == nil {
-		var file mcpServersFile
-		if err := json.Unmarshal(data, &file); err != nil {
-			return nil, fmt.Errorf("parsing mcp-servers.json: %w", err)
-		}
-		for name, serverJSON := range file.MCPServers {
-			serverMap[name] = MCPServer{
-				Name:     name,
-				Type:     inferServerType(serverJSON),
-				URL:      serverJSON.URL,
-				Headers:  serverJSON.Headers,
-				Command:  serverJSON.Command,
-				Args:     serverJSON.Args,
-				Env:      serverJSON.Env,
-				RepoName: repoName,
-				Source:   fmt.Sprintf("plugin:%s", repoName),
-			}
-		}
-	} else if !os.IsNotExist(err) {
-		return nil, fmt.Errorf("reading mcp-servers.json: %w", err)
 	}
 
 	// Return nil if no servers found (preserves original behavior)
@@ -163,11 +136,30 @@ func inferServerType(s mcpServerJSON) MCPServerType {
 	return MCPServerTypeStdio
 }
 
-// HasMCPServers checks whether a repository path contains an mcp-servers.json file.
+// HasMCPServers checks whether a repository path contains any MCP server configuration.
+// It checks per-plugin .mcp.json files and inline mcpServers in plugin.json.
 func HasMCPServers(repoPath string) bool {
-	path := filepath.Join(repoPath, mcpServersPath)
-	_, err := os.Stat(path)
-	return err == nil
+	// Check inline mcpServers in plugin.json
+	pluginPath := filepath.Join(repoPath, ".claude-plugin", "plugin.json")
+	if data, err := os.ReadFile(pluginPath); err == nil {
+		var pf pluginFile
+		if json.Unmarshal(data, &pf) == nil && len(pf.MCPServers) > 0 {
+			return true
+		}
+	}
+
+	// Check per-plugin .mcp.json files
+	marketplace, err := ParseMarketplace(repoPath)
+	if err == nil {
+		for _, p := range marketplace.Plugins {
+			mcpPath := filepath.Join(repoPath, p.Source, ".mcp.json")
+			if _, err := os.Stat(mcpPath); err == nil {
+				return true
+			}
+		}
+	}
+
+	return false
 }
 
 // DiscoverMCPServers walks the plugins directory and returns all MCP servers

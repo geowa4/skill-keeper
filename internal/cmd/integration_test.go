@@ -859,17 +859,17 @@ type testMCPServer struct {
 	headers map[string]string
 }
 
-// createTestRepoWithMCP creates a test repository with MCP servers defined.
+// createTestRepoWithMCP creates a test repository with MCP servers defined in plugin.json.
 func createTestRepoWithMCP(t *testing.T, pluginsDir, repoName string, plugins []testPlugin, mcpServers []testMCPServer) string {
 	t.Helper()
 	repoPath := createTestRepo(t, pluginsDir, repoName, plugins)
 
-	// Only add mcp-servers.json if there are servers
+	// Only add mcpServers if there are servers
 	if len(mcpServers) == 0 {
 		return repoPath
 	}
 
-	// Build mcp-servers.json content
+	// Build mcpServers content for plugin.json
 	var serverEntries []string
 	for _, s := range mcpServers {
 		var fields []string
@@ -898,8 +898,8 @@ func createTestRepoWithMCP(t *testing.T, pluginsDir, repoName string, plugins []
 	}
 
 	mcpJSON := fmt.Sprintf(`{"mcpServers": {%s}}`, strings.Join(serverEntries, ", "))
-	mcpPath := filepath.Join(repoPath, ".claude-plugin", "mcp-servers.json")
-	if err := os.WriteFile(mcpPath, []byte(mcpJSON), 0o644); err != nil {
+	pluginPath := filepath.Join(repoPath, ".claude-plugin", "plugin.json")
+	if err := os.WriteFile(pluginPath, []byte(mcpJSON), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -2021,9 +2021,9 @@ func TestIntegration_LinkHooksWithSkillsAndMCP(t *testing.T) {
 		{event: "Stop", matcher: "", hType: "command", command: "./verify.sh"},
 	})
 
-	// Add MCP servers
+	// Add MCP servers to plugin.json
 	mcpJSON := `{"mcpServers": {"full-mcp": {"type": "http", "url": "https://full.example.com"}}}`
-	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "mcp-servers.json"), []byte(mcpJSON), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "plugin.json"), []byte(mcpJSON), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -2559,9 +2559,9 @@ func TestIntegration_AllSixResourceTypes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Add MCP servers
+	// Add MCP servers to plugin.json
 	mcpJSON := `{"mcpServers": {"github-tools": {"type": "stdio", "command": "npx", "args": ["-y", "@github/mcp"]}}}`
-	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "mcp-servers.json"), []byte(mcpJSON), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "plugin.json"), []byte(mcpJSON), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
