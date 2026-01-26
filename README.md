@@ -191,7 +191,7 @@ Configuration lives at `~/.config/skill-keeper/config.yaml`:
 
 ```yaml
 plugins-dir: ~/.local/share/skill-keeper/plugins
-link-dir: ./.claude/skills
+target-dir: .claude
 ```
 
 ### Environment Variables
@@ -199,7 +199,7 @@ link-dir: ./.claude/skills
 | Variable | Description |
 |----------|-------------|
 | `SKILL_KEEPER_PLUGINS_DIR` | Override plugins directory |
-| `SKILL_KEEPER_LINK_DIR` | Override default link directory |
+| `SKILL_KEEPER_TARGET_DIR` | Override target directory for linked resources |
 
 ### Precedence
 

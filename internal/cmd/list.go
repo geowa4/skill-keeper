@@ -31,10 +31,10 @@ func init() {
 
 type itemJSON struct {
 	Repository  string `json:"repository"`
-	Plugin      string `json:"plugin"`
-	Type        string `json:"type"` // "skill", "command", or "agent"
+	Plugin      string `json:"plugin,omitempty"`
+	Type        string `json:"type"` // "skill", "command", "agent", "mcp", or "lsp"
 	Name        string `json:"name"`
-	Description string `json:"description"`
+	Description string `json:"description,omitempty"`
 }
 
 func runList(cmd *cobra.Command, args []string) error {
@@ -129,6 +129,26 @@ func listJSON(repos []plugin.Repository) error {
 				})
 			}
 		}
+
+		// Add MCP servers (repo-level, not per-plugin)
+		for _, m := range repo.MCPServers {
+			items = append(items, itemJSON{
+				Repository:  repo.Name,
+				Type:        "mcp",
+				Name:        m.Name,
+				Description: string(m.Type),
+			})
+		}
+
+		// Add LSP servers (repo-level, not per-plugin)
+		for _, l := range repo.LSPServers {
+			items = append(items, itemJSON{
+				Repository:  repo.Name,
+				Type:        "lsp",
+				Name:        l.Name,
+				Description: l.Command,
+			})
+		}
 	}
 
 	data, err := json.MarshalIndent(items, "", "  ")
@@ -147,8 +167,13 @@ func listTree(repos []plugin.Repository) error {
 
 	for ri, repo := range repos {
 		fmt.Println(repo.Name)
+
+		hasMCPServers := len(repo.MCPServers) > 0
+		hasLSPServers := len(repo.LSPServers) > 0
+		hasPlugins := len(repo.Marketplace.Plugins) > 0
+
 		for pi, p := range repo.Marketplace.Plugins {
-			isLastPlugin := pi == len(repo.Marketplace.Plugins)-1
+			isLastPlugin := pi == len(repo.Marketplace.Plugins)-1 && !hasMCPServers && !hasLSPServers
 			pluginPrefix := "├── "
 			childPrefix := "│   "
 			if isLastPlugin {
@@ -235,6 +260,61 @@ func listTree(repos []plugin.Repository) error {
 				}
 			}
 		}
+
+		// Display MCP Servers sub-tree (repo-level)
+		if hasMCPServers {
+			isLastCategory := !hasLSPServers
+			categoryPrefix := "├── "
+			categoryChildPrefix := "│   "
+			if isLastCategory {
+				categoryPrefix = "└── "
+				categoryChildPrefix = "    "
+			}
+			// Adjust prefix if no plugins were shown
+			if !hasPlugins {
+				categoryPrefix = "├── "
+				categoryChildPrefix = "│   "
+				if isLastCategory {
+					categoryPrefix = "└── "
+					categoryChildPrefix = "    "
+				}
+			}
+			fmt.Printf("%sMCP Servers\n", categoryPrefix)
+
+			for mi, m := range repo.MCPServers {
+				isLastServer := mi == len(repo.MCPServers)-1
+				itemPrefix := "├── "
+				if isLastServer {
+					itemPrefix = "└── "
+				}
+				fmt.Printf("%s%s%s - [%s]\n", categoryChildPrefix, itemPrefix, m.Name, m.Type)
+			}
+		}
+
+		// Display LSP Servers sub-tree (repo-level)
+		if hasLSPServers {
+			categoryPrefix := "└── "
+			categoryChildPrefix := "    "
+			fmt.Printf("%sLSP Servers\n", categoryPrefix)
+
+			for li, l := range repo.LSPServers {
+				isLastServer := li == len(repo.LSPServers)-1
+				itemPrefix := "├── "
+				if isLastServer {
+					itemPrefix = "└── "
+				}
+				// Show languages supported
+				var langs []string
+				for _, lang := range l.ExtensionToLanguage {
+					langs = append(langs, lang)
+				}
+				if len(langs) > 0 {
+					fmt.Printf("%s%s%s - [%s]\n", categoryChildPrefix, itemPrefix, l.Name, strings.Join(langs, ", "))
+				} else {
+					fmt.Printf("%s%s%s\n", categoryChildPrefix, itemPrefix, l.Name)
+				}
+			}
+		}
 		if ri < len(repos)-1 {
 			fmt.Println()
 		}
@@ -265,6 +345,18 @@ func listPlain(repos []plugin.Repository) error {
 				parts := []string{repo.Name, p.Name, "agent", a.Name, a.Description}
 				fmt.Println(strings.Join(parts, "\t"))
 			}
+		}
+
+		// List MCP servers (repo-level)
+		for _, m := range repo.MCPServers {
+			parts := []string{repo.Name, "", "mcp", m.Name, string(m.Type)}
+			fmt.Println(strings.Join(parts, "\t"))
+		}
+
+		// List LSP servers (repo-level)
+		for _, l := range repo.LSPServers {
+			parts := []string{repo.Name, "", "lsp", l.Name, l.Command}
+			fmt.Println(strings.Join(parts, "\t"))
 		}
 	}
 	return nil

@@ -21,14 +21,9 @@ func TestInit_Defaults(t *testing.T) {
 		t.Errorf("plugins-dir = %q, want %q", got, expectedPlugins)
 	}
 
-	expectedLink := filepath.Join(".", ".claude", "skills")
-	if got := viper.GetString("link-dir"); got != expectedLink {
-		t.Errorf("link-dir = %q, want %q", got, expectedLink)
-	}
-
-	expectedCommandsLink := filepath.Join(".", ".claude", "commands")
-	if got := viper.GetString("commands-link-dir"); got != expectedCommandsLink {
-		t.Errorf("commands-link-dir = %q, want %q", got, expectedCommandsLink)
+	expectedTarget := ".claude"
+	if got := viper.GetString("target-dir"); got != expectedTarget {
+		t.Errorf("target-dir = %q, want %q", got, expectedTarget)
 	}
 }
 
@@ -41,7 +36,7 @@ func TestInit_ConfigFile(t *testing.T) {
 	if err := os.MkdirAll(configDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	configContent := "plugins-dir: /custom/plugins\nlink-dir: /custom/links\ncommands-link-dir: /custom/commands\n"
+	configContent := "plugins-dir: /custom/plugins\ntarget-dir: /custom/target\n"
 	if err := os.WriteFile(filepath.Join(configDir, "config.yaml"), []byte(configContent), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -54,11 +49,8 @@ func TestInit_ConfigFile(t *testing.T) {
 	if got := viper.GetString("plugins-dir"); got != "/custom/plugins" {
 		t.Errorf("plugins-dir = %q, want %q", got, "/custom/plugins")
 	}
-	if got := viper.GetString("link-dir"); got != "/custom/links" {
-		t.Errorf("link-dir = %q, want %q", got, "/custom/links")
-	}
-	if got := viper.GetString("commands-link-dir"); got != "/custom/commands" {
-		t.Errorf("commands-link-dir = %q, want %q", got, "/custom/commands")
+	if got := viper.GetString("target-dir"); got != "/custom/target" {
+		t.Errorf("target-dir = %q, want %q", got, "/custom/target")
 	}
 }
 
@@ -83,31 +75,23 @@ func TestPluginsDir(t *testing.T) {
 	}
 }
 
-func TestLinkDir(t *testing.T) {
+func TestTargetDir(t *testing.T) {
 	viper.Reset()
-	viper.Set("link-dir", "/test/links")
-	if got := LinkDir(); got != "/test/links" {
-		t.Errorf("LinkDir() = %q, want %q", got, "/test/links")
+	viper.Set("target-dir", "/test/target")
+	if got := TargetDir(); got != "/test/target" {
+		t.Errorf("TargetDir() = %q, want %q", got, "/test/target")
 	}
 }
 
-func TestCommandsLinkDir(t *testing.T) {
-	viper.Reset()
-	viper.Set("commands-link-dir", "/test/commands")
-	if got := CommandsLinkDir(); got != "/test/commands" {
-		t.Errorf("CommandsLinkDir() = %q, want %q", got, "/test/commands")
-	}
-}
-
-func TestInit_CommandsLinkDirEnvOverride(t *testing.T) {
+func TestInit_TargetDirEnvOverride(t *testing.T) {
 	viper.Reset()
 	t.Setenv("XDG_CONFIG_HOME", "/tmp/nonexist")
 	t.Setenv("XDG_DATA_HOME", "/tmp/test-data")
-	t.Setenv("SKILL_KEEPER_COMMANDS_LINK_DIR", "/env/commands")
+	t.Setenv("SKILL_KEEPER_TARGET_DIR", "/env/target")
 
 	Init()
 
-	if got := viper.GetString("commands-link-dir"); got != "/env/commands" {
-		t.Errorf("commands-link-dir = %q, want %q", got, "/env/commands")
+	if got := viper.GetString("target-dir"); got != "/env/target" {
+		t.Errorf("target-dir = %q, want %q", got, "/env/target")
 	}
 }

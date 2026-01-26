@@ -25,48 +25,131 @@ type lspServerJSON struct {
 	MaxRestarts           int               `json:"maxRestarts,omitempty"`
 }
 
+// lspPluginFile represents the structure of .claude-plugin/plugin.json
+// for extracting LSP server definitions.
+type lspPluginFile struct {
+	LSPServers map[string]lspServerJSON `json:"lspServers"`
+}
+
 // ParseLSPServers reads and parses LSP servers from a repository path.
-// Returns an empty slice if the file doesn't exist.
+// It checks multiple locations in order of precedence (lowest to highest):
+// 1. Per-plugin .lsp.json files (per Claude plugins spec)
+// 2. Repo-root .claude-plugin/plugin.json (legacy/backward compat)
+// 3. Repo-root .lsp.json (legacy/backward compat)
+// Returns an empty slice if no servers are defined.
 func ParseLSPServers(repoPath string) ([]LSPServer, error) {
-	path := filepath.Join(repoPath, lspServersPath)
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, nil
+	repoName := filepath.Base(repoPath)
+	serverMap := make(map[string]LSPServer)
+
+	// 1. Check .lsp.json in each plugin directory (lowest precedence, per Claude plugins spec)
+	// Per spec: .lsp.json is at the plugin root level, not the repo root
+	marketplace, err := ParseMarketplace(repoPath)
+	if err == nil {
+		for _, p := range marketplace.Plugins {
+			lspPath := filepath.Join(repoPath, p.Source, ".lsp.json")
+			if data, err := os.ReadFile(lspPath); err == nil {
+				var servers map[string]lspServerJSON
+				if json.Unmarshal(data, &servers) == nil {
+					for name, serverJSON := range servers {
+						server := LSPServer{
+							Name:                  name,
+							Command:               serverJSON.Command,
+							Args:                  serverJSON.Args,
+							ExtensionToLanguage:   serverJSON.ExtensionToLanguage,
+							Transport:             serverJSON.Transport,
+							Env:                   serverJSON.Env,
+							InitializationOptions: serverJSON.InitializationOptions,
+							Settings:              serverJSON.Settings,
+							WorkspaceFolder:       serverJSON.WorkspaceFolder,
+							StartupTimeout:        serverJSON.StartupTimeout,
+							ShutdownTimeout:       serverJSON.ShutdownTimeout,
+							RestartOnCrash:        serverJSON.RestartOnCrash,
+							MaxRestarts:           serverJSON.MaxRestarts,
+							RepoName:              repoName,
+							Source:                fmt.Sprintf("plugin:%s", repoName),
+						}
+						if server.Transport == "" {
+							server.Transport = "stdio"
+						}
+						serverMap[name] = server
+					}
+				}
+			}
 		}
+	}
+
+	// 2. Check repo-root plugin.json (medium precedence, legacy/backward compat)
+	pluginPath := filepath.Join(repoPath, ".claude-plugin", "plugin.json")
+	if data, err := os.ReadFile(pluginPath); err == nil {
+		var pf lspPluginFile
+		if json.Unmarshal(data, &pf) == nil && pf.LSPServers != nil {
+			for name, serverJSON := range pf.LSPServers {
+				server := LSPServer{
+					Name:                  name,
+					Command:               serverJSON.Command,
+					Args:                  serverJSON.Args,
+					ExtensionToLanguage:   serverJSON.ExtensionToLanguage,
+					Transport:             serverJSON.Transport,
+					Env:                   serverJSON.Env,
+					InitializationOptions: serverJSON.InitializationOptions,
+					Settings:              serverJSON.Settings,
+					WorkspaceFolder:       serverJSON.WorkspaceFolder,
+					StartupTimeout:        serverJSON.StartupTimeout,
+					ShutdownTimeout:       serverJSON.ShutdownTimeout,
+					RestartOnCrash:        serverJSON.RestartOnCrash,
+					MaxRestarts:           serverJSON.MaxRestarts,
+					RepoName:              repoName,
+					Source:                fmt.Sprintf("plugin:%s", repoName),
+				}
+				if server.Transport == "" {
+					server.Transport = "stdio"
+				}
+				serverMap[name] = server
+			}
+		}
+	}
+
+	// 3. Check dedicated repo-root .lsp.json (highest precedence, legacy/backward compat)
+	lspPath := filepath.Join(repoPath, lspServersPath)
+	if data, err := os.ReadFile(lspPath); err == nil {
+		var file map[string]lspServerJSON
+		if err := json.Unmarshal(data, &file); err != nil {
+			return nil, fmt.Errorf("parsing .lsp.json: %w", err)
+		}
+		for name, serverJSON := range file {
+			server := LSPServer{
+				Name:                  name,
+				Command:               serverJSON.Command,
+				Args:                  serverJSON.Args,
+				ExtensionToLanguage:   serverJSON.ExtensionToLanguage,
+				Transport:             serverJSON.Transport,
+				Env:                   serverJSON.Env,
+				InitializationOptions: serverJSON.InitializationOptions,
+				Settings:              serverJSON.Settings,
+				WorkspaceFolder:       serverJSON.WorkspaceFolder,
+				StartupTimeout:        serverJSON.StartupTimeout,
+				ShutdownTimeout:       serverJSON.ShutdownTimeout,
+				RestartOnCrash:        serverJSON.RestartOnCrash,
+				MaxRestarts:           serverJSON.MaxRestarts,
+				RepoName:              repoName,
+				Source:                fmt.Sprintf("plugin:%s", repoName),
+			}
+			if server.Transport == "" {
+				server.Transport = "stdio"
+			}
+			serverMap[name] = server
+		}
+	} else if !os.IsNotExist(err) {
 		return nil, fmt.Errorf("reading .lsp.json: %w", err)
 	}
 
-	var file map[string]lspServerJSON
-	if err := json.Unmarshal(data, &file); err != nil {
-		return nil, fmt.Errorf("parsing .lsp.json: %w", err)
+	// Return nil if no servers found (preserves original behavior)
+	if len(serverMap) == 0 {
+		return nil, nil
 	}
 
-	repoName := filepath.Base(repoPath)
 	var servers []LSPServer
-
-	for name, serverJSON := range file {
-		server := LSPServer{
-			Name:                  name,
-			Command:               serverJSON.Command,
-			Args:                  serverJSON.Args,
-			ExtensionToLanguage:   serverJSON.ExtensionToLanguage,
-			Transport:             serverJSON.Transport,
-			Env:                   serverJSON.Env,
-			InitializationOptions: serverJSON.InitializationOptions,
-			Settings:              serverJSON.Settings,
-			WorkspaceFolder:       serverJSON.WorkspaceFolder,
-			StartupTimeout:        serverJSON.StartupTimeout,
-			ShutdownTimeout:       serverJSON.ShutdownTimeout,
-			RestartOnCrash:        serverJSON.RestartOnCrash,
-			MaxRestarts:           serverJSON.MaxRestarts,
-			RepoName:              repoName,
-			Source:                fmt.Sprintf("plugin:%s", repoName),
-		}
-		// Default transport to stdio if not specified
-		if server.Transport == "" {
-			server.Transport = "stdio"
-		}
+	for _, server := range serverMap {
 		servers = append(servers, server)
 	}
 

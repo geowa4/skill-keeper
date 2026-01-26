@@ -53,14 +53,13 @@ func init() {
 
 func runLinkInteractive(cmd *cobra.Command, args []string) error {
 	pluginsDir := config.PluginsDir()
-	linkDir := config.LinkDir()
-	commandsLinkDir := config.CommandsLinkDir()
-	agentsLinkDir := config.AgentsLinkDir()
-	if targetDir, _ := cmd.Flags().GetString("target-dir"); targetDir != "" {
-		linkDir = filepath.Join(targetDir, "skills")
-		commandsLinkDir = filepath.Join(targetDir, "commands")
-		agentsLinkDir = filepath.Join(targetDir, "agents")
+	targetDir := config.TargetDir()
+	if overrideDir, _ := cmd.Flags().GetString("target-dir"); overrideDir != "" {
+		targetDir = overrideDir
 	}
+	linkDir := filepath.Join(targetDir, "skills")
+	commandsLinkDir := filepath.Join(targetDir, "commands")
+	agentsLinkDir := filepath.Join(targetDir, "agents")
 	dryRun, _ := cmd.Flags().GetBool("dry-run")
 
 	// Check for non-interactive flag usage
@@ -76,14 +75,11 @@ func runLinkInteractive(cmd *cobra.Command, args []string) error {
 	repoFilter, _ := cmd.Flags().GetString("repo")
 
 	// Determine target directory for .mcp.json, .lsp.json, and hooks settings
-	mcpTargetDir := "."
-	lspTargetDir := "."
-	hooksTargetDir := ".claude"
-	if targetDir, _ := cmd.Flags().GetString("target-dir"); targetDir != "" {
-		mcpTargetDir = filepath.Dir(targetDir)
-		lspTargetDir = filepath.Dir(targetDir)
-		hooksTargetDir = targetDir
-	}
+	// MCP and LSP files go in the parent directory of target-dir (e.g., "." if target-dir is ".claude")
+	// Hooks settings go directly in target-dir
+	mcpTargetDir := filepath.Dir(targetDir)
+	lspTargetDir := filepath.Dir(targetDir)
+	hooksTargetDir := targetDir
 
 	// If any non-interactive flags are provided, handle them
 	if len(skillNames) > 0 || len(commandNames) > 0 || len(mcpNames) > 0 || len(lspNames) > 0 || len(bundleNames) > 0 || len(agentNames) > 0 || len(hookRepoNames) > 0 || pluginName != "" {

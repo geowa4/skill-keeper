@@ -83,6 +83,33 @@ func TestInitCommand_WithPluginsDir(t *testing.T) {
 	}
 }
 
+func TestInitCommand_WithTargetDir(t *testing.T) {
+	tmpDir := t.TempDir()
+	configHome := filepath.Join(tmpDir, "config")
+	customTargetDir := ".my-claude"
+
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+	t.Setenv("XDG_DATA_HOME", filepath.Join(tmpDir, "data"))
+
+	viper.Reset()
+
+	rootCmd.SetArgs([]string{"init", "--target-dir", customTargetDir})
+	err := rootCmd.Execute()
+	if err != nil {
+		t.Fatalf("init command failed: %v", err)
+	}
+
+	// Verify config file contains custom target dir
+	configFile := filepath.Join(configHome, "skill-keeper", "config.yaml")
+	content, err := os.ReadFile(configFile)
+	if err != nil {
+		t.Fatalf("failed to read config file: %v", err)
+	}
+	if !contains(string(content), "target-dir: "+customTargetDir) {
+		t.Errorf("config file does not contain custom target dir %q:\n%s", customTargetDir, content)
+	}
+}
+
 func contains(s, substr string) bool {
 	return len(s) >= len(substr) && (s == substr || len(s) > 0 && containsSubstr(s, substr))
 }

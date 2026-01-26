@@ -15,12 +15,14 @@ var initCmd = &cobra.Command{
 	Short: "Initialize configuration and create required directories",
 	Long:  "Creates the configuration directory, bundles directory, default config file, and plugins directory.",
 	Example: `  skill-keeper init
-  skill-keeper init --plugins-dir ~/my-plugins`,
+  skill-keeper init --plugins-dir ~/my-plugins
+  skill-keeper init --target-dir .my-claude`,
 	RunE: runInit,
 }
 
 func init() {
 	initCmd.Flags().String("plugins-dir", "", "Override default plugins directory in generated config")
+	initCmd.Flags().String("target-dir", "", "Override default target directory in generated config")
 	rootCmd.AddCommand(initCmd)
 }
 
@@ -32,6 +34,11 @@ func runInit(cmd *cobra.Command, args []string) error {
 	pluginsDir := config.DefaultPluginsDir()
 	if flag := cmd.Flag("plugins-dir"); flag != nil && flag.Changed {
 		pluginsDir = flag.Value.String()
+	}
+
+	targetDir := config.DefaultTargetDir()
+	if flag := cmd.Flag("target-dir"); flag != nil && flag.Changed {
+		targetDir = flag.Value.String()
 	}
 
 	// Create config directory
@@ -48,8 +55,8 @@ func runInit(cmd *cobra.Command, args []string) error {
 
 	// Create config file if it doesn't exist
 	if _, err := os.Stat(configFile); os.IsNotExist(err) {
-		content := fmt.Sprintf("# skill-keeper configuration\nplugins-dir: %s\nlink-dir: %s\n",
-			pluginsDir, config.DefaultLinkDir())
+		content := fmt.Sprintf("# skill-keeper configuration\nplugins-dir: %s\ntarget-dir: %s\n",
+			pluginsDir, targetDir)
 		if err := os.WriteFile(configFile, []byte(content), 0o644); err != nil {
 			return fmt.Errorf("failed to create config file: %w", err)
 		}
@@ -72,8 +79,9 @@ func runInit(cmd *cobra.Command, args []string) error {
 	fmt.Println()
 	fmt.Println("Configuration complete. Run 'skill-keeper clone <repo-url>' to add plugin repositories.")
 
-	// Update viper with the plugins-dir so subsequent commands use it
+	// Update viper with the plugins-dir and target-dir so subsequent commands use them
 	viper.Set("plugins-dir", pluginsDir)
+	viper.Set("target-dir", targetDir)
 
 	return nil
 }

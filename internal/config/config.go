@@ -9,9 +9,7 @@ import (
 // Init initializes Viper configuration with defaults, config file, and env vars.
 func Init() {
 	viper.SetDefault("plugins-dir", DefaultPluginsDir())
-	viper.SetDefault("link-dir", DefaultLinkDir())
-	viper.SetDefault("commands-link-dir", DefaultCommandsLinkDir())
-	viper.SetDefault("agents-link-dir", DefaultAgentsLinkDir())
+	viper.SetDefault("target-dir", DefaultTargetDir())
 
 	viper.SetConfigName("config")
 	viper.SetConfigType("yaml")
@@ -30,17 +28,7 @@ func PluginsDir() string {
 	return viper.GetString("plugins-dir")
 }
 
-// LinkDir returns the configured link directory for skills.
-func LinkDir() string {
-	return viper.GetString("link-dir")
-}
-
-// CommandsLinkDir returns the configured link directory for commands.
-func CommandsLinkDir() string {
-	return viper.GetString("commands-link-dir")
-}
-
-// AgentsLinkDir returns the configured link directory for agents.
-func AgentsLinkDir() string {
-	return viper.GetString("agents-link-dir")
+// TargetDir returns the configured target directory for linking skills, commands, and agents.
+func TargetDir() string {
+	return viper.GetString("target-dir")
 }

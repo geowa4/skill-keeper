@@ -225,7 +225,8 @@ func parseDescriptionFromContent(firstLine string, scanner *bufio.Scanner) strin
 }
 
 // parseSkillDescription reads a SKILL.md file and extracts a description.
-// It looks for the first non-empty, non-heading line as a short description.
+// It first checks for YAML frontmatter with a `description:` field,
+// falling back to the first non-empty, non-heading line.
 func parseSkillDescription(skillDir string) string {
 	path := filepath.Join(skillDir, "SKILL.md")
 	f, err := os.Open(path)
@@ -235,19 +236,32 @@ func parseSkillDescription(skillDir string) string {
 	defer f.Close()
 
 	scanner := bufio.NewScanner(f)
+
+	// Check for YAML frontmatter (starts with ---)
+	if !scanner.Scan() {
+		return ""
+	}
+	firstLine := strings.TrimSpace(scanner.Text())
+	if firstLine != "---" {
+		// No frontmatter, fall back to first non-heading line
+		return parseDescriptionFromContent(firstLine, scanner)
+	}
+
+	// Parse frontmatter looking for description field
+	descRegex := regexp.MustCompile(`^description:\s*(.+)$`)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
-		if line == "" {
-			continue
+		if line == "---" {
+			// End of frontmatter, no description found
+			break
 		}
-		if strings.HasPrefix(line, "#") {
-			continue
+		if matches := descRegex.FindStringSubmatch(line); len(matches) == 2 {
+			desc := strings.Trim(matches[1], `"'`)
+			if len(desc) > 80 {
+				return strings.TrimRight(desc[:77], " ") + "..."
+			}
+			return desc
 		}
-		// Return first content line as description
-		if len(line) > 80 {
-			return strings.TrimRight(line[:77], " ") + "..."
-		}
-		return line
 	}
 	return ""
 }
