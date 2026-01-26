@@ -14,11 +14,19 @@ type Conflict struct {
 	NewServer plugin.LSPServer // The server that replaced it
 }
 
-// LoadAllServers discovers and loads LSP servers from all plugin repositories.
-// Returns conflicts when server names collide:
-// - If configs differ: conflict is reported
-// - If configs are identical: silent (no conflict)
+// LoadAllServers discovers and loads LSP servers from all sources:
+// 1. Plugin repositories (from pluginsDir)
+// 2. User-defined servers (from ~/.config/skill-keeper/lsp-servers.yaml)
+//
+// Later sources override earlier ones (user > plugin).
+// Returns conflicts when server names collide with different configs.
 func LoadAllServers(pluginsDir string) ([]plugin.LSPServer, []Conflict, error) {
+	return LoadAllServersWithUserPath(pluginsDir, UserLSPServersPath())
+}
+
+// LoadAllServersWithUserPath is like LoadAllServers but allows specifying
+// a custom path for user-defined servers (useful for testing).
+func LoadAllServersWithUserPath(pluginsDir, userServersPath string) ([]plugin.LSPServer, []Conflict, error) {
 	var conflicts []Conflict
 
 	// Build a map for fast lookup and conflict detection
@@ -32,6 +40,25 @@ func LoadAllServers(pluginsDir string) ([]plugin.LSPServer, []Conflict, error) {
 	for _, server := range pluginServers {
 		if existing, exists := serverMap[server.Name]; exists {
 			// Conflict between plugin servers
+			if !serversEqual(existing, server) {
+				conflicts = append(conflicts, Conflict{
+					Name:      server.Name,
+					OldServer: existing,
+					NewServer: server,
+				})
+			}
+		}
+		serverMap[server.Name] = server
+	}
+
+	// Load user-defined servers (override plugin servers)
+	userServers, err := LoadUserLSPServersFrom(userServersPath)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, server := range userServers {
+		if existing, exists := serverMap[server.Name]; exists {
+			// User server overrides plugin server - report conflict if different
 			if !serversEqual(existing, server) {
 				conflicts = append(conflicts, Conflict{
 					Name:      server.Name,
