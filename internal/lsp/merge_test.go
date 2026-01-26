@@ -548,8 +548,9 @@ func TestToJSON_FullServerConfig(t *testing.T) {
 
 func TestLoadAllServers_NoSources(t *testing.T) {
 	pluginsDir := t.TempDir()
+	userServersPath := filepath.Join(t.TempDir(), "nonexistent.yaml")
 
-	servers, conflicts, err := LoadAllServers(pluginsDir)
+	servers, conflicts, err := LoadAllServersWithUserPath(pluginsDir, userServersPath)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -563,6 +564,7 @@ func TestLoadAllServers_NoSources(t *testing.T) {
 
 func TestLoadAllServers_PluginsOnly(t *testing.T) {
 	pluginsDir := t.TempDir()
+	userServersPath := filepath.Join(t.TempDir(), "nonexistent.yaml")
 
 	lspServers := `{
 		"go": {
@@ -576,7 +578,7 @@ func TestLoadAllServers_PluginsOnly(t *testing.T) {
 	}`
 	setupPluginRepoWithLSP(t, pluginsDir, "repo-one", lspServers)
 
-	servers, conflicts, err := LoadAllServers(pluginsDir)
+	servers, conflicts, err := LoadAllServersWithUserPath(pluginsDir, userServersPath)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -605,6 +607,7 @@ func TestLoadAllServers_PluginsOnly(t *testing.T) {
 
 func TestLoadAllServers_MergeNoConflict(t *testing.T) {
 	pluginsDir := t.TempDir()
+	userServersPath := filepath.Join(t.TempDir(), "nonexistent.yaml")
 
 	// Repo one has go
 	lspServers1 := `{
@@ -624,7 +627,7 @@ func TestLoadAllServers_MergeNoConflict(t *testing.T) {
 	}`
 	setupPluginRepoWithLSP(t, pluginsDir, "repo-two", lspServers2)
 
-	servers, conflicts, err := LoadAllServers(pluginsDir)
+	servers, conflicts, err := LoadAllServersWithUserPath(pluginsDir, userServersPath)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -638,6 +641,7 @@ func TestLoadAllServers_MergeNoConflict(t *testing.T) {
 
 func TestLoadAllServers_PluginConflict(t *testing.T) {
 	pluginsDir := t.TempDir()
+	userServersPath := filepath.Join(t.TempDir(), "nonexistent.yaml")
 
 	// Repo one has go
 	lspServers1 := `{
@@ -657,7 +661,7 @@ func TestLoadAllServers_PluginConflict(t *testing.T) {
 	}`
 	setupPluginRepoWithLSP(t, pluginsDir, "repo-two", lspServers2)
 
-	servers, conflicts, err := LoadAllServers(pluginsDir)
+	servers, conflicts, err := LoadAllServersWithUserPath(pluginsDir, userServersPath)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -676,6 +680,7 @@ func TestLoadAllServers_PluginConflict(t *testing.T) {
 
 func TestLoadAllServers_IdenticalConfigNoConflict(t *testing.T) {
 	pluginsDir := t.TempDir()
+	userServersPath := filepath.Join(t.TempDir(), "nonexistent.yaml")
 
 	// Both repos have identical go config
 	lspServers := `{
@@ -687,7 +692,7 @@ func TestLoadAllServers_IdenticalConfigNoConflict(t *testing.T) {
 	setupPluginRepoWithLSP(t, pluginsDir, "repo-one", lspServers)
 	setupPluginRepoWithLSP(t, pluginsDir, "repo-two", lspServers)
 
-	servers, conflicts, err := LoadAllServers(pluginsDir)
+	servers, conflicts, err := LoadAllServersWithUserPath(pluginsDir, userServersPath)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
