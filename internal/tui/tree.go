@@ -22,11 +22,12 @@ type NodeType int
 const (
 	NodeTypeRepo NodeType = iota
 	NodeTypePlugin
-	NodeTypeCategory // "Skills", "Commands", "Agents", or "MCP Servers"
+	NodeTypeCategory // "Skills", "Commands", "Agents", "Hooks", or "MCP Servers"
 	NodeTypeSkill
 	NodeTypeCommand
 	NodeTypeMCPServer
 	NodeTypeAgent
+	NodeTypeHook
 )
 
 // TreeNode represents a node in the skill tree hierarchy.
@@ -173,8 +174,9 @@ func (m TreeModel) View() string {
 	commandCount := len(items.Commands)
 	mcpCount := len(items.MCPServers)
 	agentCount := len(items.Agents)
+	hookCount := len(items.Hooks)
 	b.WriteString("\n")
-	b.WriteString(statusStyle.Render(formatSelectionStatus(skillCount, commandCount, mcpCount, agentCount)))
+	b.WriteString(statusStyle.Render(formatSelectionStatus(skillCount, commandCount, mcpCount, agentCount, hookCount)))
 	b.WriteString("\n\n")
 	b.WriteString(helpStyle.Render("↑/k up • ↓/j down • →/l expand • ←/h collapse • space toggle • a select all • enter confirm • q quit"))
 
@@ -346,12 +348,13 @@ func (m TreeModel) countSelected(node *TreeNode) int {
 	return count
 }
 
-// SelectedItems contains the selected skills, commands, agents, and MCP servers.
+// SelectedItems contains the selected skills, commands, agents, hooks, and MCP servers.
 type SelectedItems struct {
 	Skills     []*TreeNode
 	Commands   []*TreeNode
 	MCPServers []*TreeNode
 	Agents     []*TreeNode
+	Hooks      []*TreeNode
 }
 
 // SelectedItems returns the selected leaf nodes separated by type.
@@ -361,6 +364,7 @@ func (m TreeModel) SelectedItems() SelectedItems {
 		Commands:   []*TreeNode{},
 		MCPServers: []*TreeNode{},
 		Agents:     []*TreeNode{},
+		Hooks:      []*TreeNode{},
 	}
 	for _, node := range m.root {
 		m.collectSelected(node, &items)
@@ -383,6 +387,8 @@ func (m TreeModel) collectSelected(node *TreeNode, items *SelectedItems) {
 				items.MCPServers = append(items.MCPServers, node)
 			case NodeTypeAgent:
 				items.Agents = append(items.Agents, node)
+			case NodeTypeHook:
+				items.Hooks = append(items.Hooks, node)
 			default:
 				items.Skills = append(items.Skills, node)
 			}
@@ -407,7 +413,7 @@ func pluralS(n int) string {
 }
 
 // formatSelectionStatus builds a status string showing counts of selected items.
-func formatSelectionStatus(skillCount, commandCount, mcpCount, agentCount int) string {
+func formatSelectionStatus(skillCount, commandCount, mcpCount, agentCount, hookCount int) string {
 	var parts []string
 	if skillCount > 0 {
 		parts = append(parts, fmt.Sprintf("%d skill%s", skillCount, pluralS(skillCount)))
@@ -418,11 +424,14 @@ func formatSelectionStatus(skillCount, commandCount, mcpCount, agentCount int) s
 	if agentCount > 0 {
 		parts = append(parts, fmt.Sprintf("%d agent%s", agentCount, pluralS(agentCount)))
 	}
+	if hookCount > 0 {
+		parts = append(parts, fmt.Sprintf("%d hook%s", hookCount, pluralS(hookCount)))
+	}
 	if mcpCount > 0 {
 		parts = append(parts, fmt.Sprintf("%d MCP server%s", mcpCount, pluralS(mcpCount)))
 	}
 
-	totalCount := skillCount + commandCount + mcpCount + agentCount
+	totalCount := skillCount + commandCount + mcpCount + agentCount + hookCount
 	if totalCount == 0 {
 		return "[0 items selected]"
 	}

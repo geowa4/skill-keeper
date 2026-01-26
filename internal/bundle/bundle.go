@@ -145,3 +145,25 @@ func AgentName(ref string) string {
 	base := filepath.Base(ref)
 	return strings.TrimSuffix(base, ".md")
 }
+
+// ResolveHooks takes a bundle and all available hooks and returns
+// the hooks that match the bundle's Hooks repository references.
+func ResolveHooks(b Bundle, allHooks []plugin.Hook) []plugin.Hook {
+	if len(b.Hooks) == 0 {
+		return nil
+	}
+
+	// Build a set of repo names we want
+	repoSet := make(map[string]bool)
+	for _, repoName := range b.Hooks {
+		repoSet[repoName] = true
+	}
+
+	var result []plugin.Hook
+	for _, hook := range allHooks {
+		if repoSet[hook.RepoName] {
+			result = append(result, hook)
+		}
+	}
+	return result
+}

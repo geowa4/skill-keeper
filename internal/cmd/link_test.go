@@ -202,7 +202,7 @@ func TestRunLinkNonInteractive_SingleSkill(t *testing.T) {
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, []string{"pdf"}, nil, nil, nil, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", []string{"pdf"}, nil, nil, nil, nil, nil, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -221,7 +221,7 @@ func TestRunLinkNonInteractive_SingleCommand(t *testing.T) {
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, []string{"review"}, nil, nil, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, []string{"review"}, nil, nil, nil, nil, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -240,7 +240,7 @@ func TestRunLinkNonInteractive_MultipleSkillsAndCommands(t *testing.T) {
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, []string{"pdf", "docx"}, []string{"review", "test"}, nil, nil, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", []string{"pdf", "docx"}, []string{"review", "test"}, nil, nil, nil, nil, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -269,7 +269,7 @@ func TestRunLinkNonInteractive_Plugin(t *testing.T) {
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, nil, nil, "test-plugin", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, nil, nil, "test-plugin", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -298,7 +298,7 @@ func TestRunLinkNonInteractive_PluginNotFound(t *testing.T) {
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, nil, nil, "nonexistent", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, nil, nil, "nonexistent", "", "local", false)
 	if err == nil {
 		t.Fatal("expected error for nonexistent plugin, got nil")
 	}
@@ -314,7 +314,7 @@ func TestRunLinkNonInteractive_SkillNotFound(t *testing.T) {
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, []string{"nonexistent"}, nil, nil, nil, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", []string{"nonexistent"}, nil, nil, nil, nil, nil, "", "", "local", false)
 	if err == nil {
 		t.Fatal("expected error for nonexistent skill, got nil")
 	}
@@ -330,7 +330,7 @@ func TestRunLinkNonInteractive_CommandNotFound(t *testing.T) {
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, []string{"nonexistent"}, nil, nil, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, []string{"nonexistent"}, nil, nil, nil, nil, "", "", "local", false)
 	if err == nil {
 		t.Fatal("expected error for nonexistent command, got nil")
 	}
@@ -346,7 +346,7 @@ func TestRunLinkNonInteractive_DryRun(t *testing.T) {
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, []string{"pdf"}, []string{"review"}, nil, nil, nil, "", "", true)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", []string{"pdf"}, []string{"review"}, nil, nil, nil, nil, "", "", "local", true)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -413,7 +413,7 @@ func TestRunLinkNonInteractive_SingleMCPServer(t *testing.T) {
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, []string{"github-tools"}, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, []string{"github-tools"}, nil, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -442,7 +442,7 @@ func TestRunLinkNonInteractive_MultipleMCPServers(t *testing.T) {
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, []string{"github-tools", "local-server"}, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, []string{"github-tools", "local-server"}, nil, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -470,7 +470,7 @@ func TestRunLinkNonInteractive_MCPServerNotFound(t *testing.T) {
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, []string{"nonexistent"}, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, []string{"nonexistent"}, nil, "", "", "local", false)
 	if err == nil {
 		t.Fatal("expected error for nonexistent MCP server, got nil")
 	}
@@ -486,7 +486,7 @@ func TestRunLinkNonInteractive_MCPServerDryRun(t *testing.T) {
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, []string{"github-tools"}, nil, "", "", true)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, []string{"github-tools"}, nil, "", "", "local", true)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -539,7 +539,7 @@ func TestRunLinkNonInteractive_MixedSkillsCommandsMCP(t *testing.T) {
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, []string{"pdf"}, []string{"review"}, nil, []string{"github-tools"}, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", []string{"pdf"}, []string{"review"}, nil, nil, []string{"github-tools"}, nil, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -674,7 +674,7 @@ mcpServers:
 		t.Fatal(err)
 	}
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, nil, []string{"test-bundle"}, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, nil, []string{"test-bundle"}, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -723,7 +723,7 @@ mcpServers:
 		t.Fatal(err)
 	}
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, nil, []string{"multi-mcp-bundle"}, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, nil, []string{"multi-mcp-bundle"}, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -769,7 +769,7 @@ mcpServers:
 		t.Fatal(err)
 	}
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, nil, []string{"bad-mcp-bundle"}, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, nil, []string{"bad-mcp-bundle"}, "", "", "local", false)
 	if err == nil {
 		t.Fatal("expected error for nonexistent MCP server in bundle, got nil")
 	}
@@ -803,7 +803,7 @@ mcpServers:
 		t.Fatal(err)
 	}
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, nil, []string{"mcp-only-bundle"}, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, nil, []string{"mcp-only-bundle"}, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -845,7 +845,7 @@ mcpServers:
 	}
 
 	// Link both bundle and explicit --mcp flag
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, []string{"slack-bot"}, []string{"partial-mcp-bundle"}, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, []string{"slack-bot"}, []string{"partial-mcp-bundle"}, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -891,7 +891,7 @@ mcpServers:
 	}
 
 	// Link same MCP server via both bundle and explicit --mcp flag (should dedupe)
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, []string{"github-tools"}, []string{"dup-mcp-bundle"}, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, []string{"github-tools"}, []string{"dup-mcp-bundle"}, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -932,7 +932,7 @@ mcpServers:
 		t.Fatal(err)
 	}
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, nil, []string{"dryrun-bundle"}, "", "", true)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, nil, []string{"dryrun-bundle"}, "", "", "local", true)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -1136,7 +1136,7 @@ func TestRunLinkNonInteractive_SingleAgent(t *testing.T) {
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, []string{"researcher"}, nil, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, []string{"researcher"}, nil, nil, nil, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -1155,7 +1155,7 @@ func TestRunLinkNonInteractive_MultipleAgents(t *testing.T) {
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, []string{"researcher", "coder"}, nil, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, []string{"researcher", "coder"}, nil, nil, nil, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -1176,7 +1176,7 @@ func TestRunLinkNonInteractive_AgentNotFound(t *testing.T) {
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, []string{"nonexistent"}, nil, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, []string{"nonexistent"}, nil, nil, nil, "", "", "local", false)
 	if err == nil {
 		t.Fatal("expected error for nonexistent agent, got nil")
 	}
@@ -1192,7 +1192,7 @@ func TestRunLinkNonInteractive_AgentDryRun(t *testing.T) {
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, []string{"researcher"}, nil, nil, "", "", true)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, []string{"researcher"}, nil, nil, nil, "", "", "local", true)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -1221,7 +1221,7 @@ func TestRunLinkNonInteractive_MixedSkillsCommandsAgents(t *testing.T) {
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, []string{"pdf"}, []string{"review"}, []string{"researcher"}, nil, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", []string{"pdf"}, []string{"review"}, []string{"researcher"}, nil, nil, nil, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -1250,7 +1250,7 @@ func TestRunLinkNonInteractive_PluginWithAgents(t *testing.T) {
 	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, nil, nil, "test-plugin", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, nil, nil, "test-plugin", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -1297,7 +1297,7 @@ agents:
 		t.Fatal(err)
 	}
 
-	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, nil, nil, nil, nil, []string{"agent-bundle"}, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, ".claude", nil, nil, nil, nil, nil, []string{"agent-bundle"}, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error = %v", err)
 	}
@@ -1313,5 +1313,360 @@ agents:
 		if _, err := os.Readlink(linkPath); err != nil {
 			t.Errorf("expected agent link for %s to exist, got error: %v", agentName, err)
 		}
+	}
+}
+
+// --- Hook Tests ---
+
+func setupLinkTestPluginsWithHooks(t *testing.T) string {
+	t.Helper()
+	pluginsDir := t.TempDir()
+
+	repoPath := filepath.Join(pluginsDir, "test-repo")
+	for _, dir := range []string{
+		filepath.Join(repoPath, ".git"),
+		filepath.Join(repoPath, ".claude-plugin"),
+		filepath.Join(repoPath, "skills", "pdf"),
+		filepath.Join(repoPath, "hooks"),
+	} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	marketplace := `{
+		"name": "test-repo",
+		"owner": {"name": "Test", "email": "test@example.com"},
+		"plugins": [
+			{
+				"name": "test-plugin",
+				"description": "Test plugin",
+				"source": "./skills",
+				"skills": ["./pdf"]
+			}
+		]
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoPath, "skills", "pdf", "SKILL.md"), []byte("# PDF\n\nPDF tools"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	hooksJSON := `{
+		"description": "Test hooks for quality control",
+		"hooks": {
+			"PreToolUse": [
+				{
+					"matcher": "Bash",
+					"hooks": [
+						{"type": "command", "command": "echo 'pre-bash hook'", "timeout": 5}
+					]
+				}
+			],
+			"Stop": [
+				{
+					"hooks": [
+						{"type": "command", "command": "./verify.sh", "timeout": 30}
+					]
+				}
+			]
+		}
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, "hooks", "hooks.json"), []byte(hooksJSON), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	return pluginsDir
+}
+
+func TestRunLinkNonInteractive_SingleHooksRepo(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithHooks(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
+	mcpTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, hooksTargetDir, nil, nil, nil, []string{"test-repo"}, nil, nil, "", "", "local", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify settings.local.json was created
+	settingsPath := filepath.Join(hooksTargetDir, "settings.local.json")
+	data, err := os.ReadFile(settingsPath)
+	if err != nil {
+		t.Fatalf("expected settings.local.json to exist, got error: %v", err)
+	}
+
+	// Verify content includes hooks
+	content := string(data)
+	if !contains(content, "PreToolUse") {
+		t.Errorf("expected settings.local.json to contain 'PreToolUse', got: %s", content)
+	}
+	if !contains(content, "Stop") {
+		t.Errorf("expected settings.local.json to contain 'Stop', got: %s", content)
+	}
+	if !contains(content, "Bash") {
+		t.Errorf("expected settings.local.json to contain 'Bash' matcher, got: %s", content)
+	}
+}
+
+func TestRunLinkNonInteractive_HooksSharedScope(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithHooks(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
+	mcpTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, hooksTargetDir, nil, nil, nil, []string{"test-repo"}, nil, nil, "", "", "shared", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify settings.json was created (not settings.local.json)
+	settingsPath := filepath.Join(hooksTargetDir, "settings.json")
+	data, err := os.ReadFile(settingsPath)
+	if err != nil {
+		t.Fatalf("expected settings.json to exist, got error: %v", err)
+	}
+
+	// Verify content includes hooks
+	content := string(data)
+	if !contains(content, "PreToolUse") {
+		t.Errorf("expected settings.json to contain 'PreToolUse', got: %s", content)
+	}
+
+	// Verify settings.local.json was NOT created
+	localSettingsPath := filepath.Join(hooksTargetDir, "settings.local.json")
+	if _, err := os.Stat(localSettingsPath); err == nil {
+		t.Error("expected settings.local.json to NOT exist when using shared scope")
+	}
+}
+
+func TestRunLinkNonInteractive_HooksRepoNotFound(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithHooks(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
+	mcpTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, hooksTargetDir, nil, nil, nil, []string{"nonexistent-repo"}, nil, nil, "", "", "local", false)
+	if err == nil {
+		t.Fatal("expected error for nonexistent hooks repo, got nil")
+	}
+	if !contains(err.Error(), "hooks repository 'nonexistent-repo' not found") {
+		t.Errorf("expected 'hooks repository not found' error, got: %v", err)
+	}
+}
+
+func TestRunLinkNonInteractive_HooksDryRun(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithHooks(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
+	mcpTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, hooksTargetDir, nil, nil, nil, []string{"test-repo"}, nil, nil, "", "", "local", true)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify settings.local.json was NOT created in dry-run mode
+	settingsPath := filepath.Join(hooksTargetDir, "settings.local.json")
+	if _, err := os.Stat(settingsPath); err == nil {
+		t.Error("expected no settings.local.json in dry-run mode")
+	}
+}
+
+func TestRunLinkNonInteractive_MixedSkillsAndHooks(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithHooks(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
+	mcpTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, hooksTargetDir, []string{"pdf"}, nil, nil, []string{"test-repo"}, nil, nil, "", "", "local", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify skill was linked
+	if _, err := os.Readlink(filepath.Join(linkDir, "pdf")); err != nil {
+		t.Errorf("expected skill link to exist, got error: %v", err)
+	}
+
+	// Verify settings.local.json was created with hooks
+	settingsPath := filepath.Join(hooksTargetDir, "settings.local.json")
+	data, err := os.ReadFile(settingsPath)
+	if err != nil {
+		t.Fatalf("expected settings.local.json to exist, got error: %v", err)
+	}
+	if !contains(string(data), "PreToolUse") {
+		t.Errorf("expected settings.local.json to contain 'PreToolUse'")
+	}
+}
+
+func TestRunLinkNonInteractive_BundleWithHooks(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithHooks(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
+	mcpTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
+
+	// Set up bundles directory via XDG_CONFIG_HOME
+	configHome := t.TempDir()
+	bundlesDir := filepath.Join(configHome, "skill-keeper", "bundles")
+	if err := os.MkdirAll(bundlesDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+
+	// Create a bundle with hooks
+	bundleContent := `name: hooks-bundle
+description: Bundle with hooks
+skills:
+  - test-repo/skills/pdf
+hooks:
+  - test-repo
+`
+	if err := os.WriteFile(filepath.Join(bundlesDir, "hooks-bundle.yaml"), []byte(bundleContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, hooksTargetDir, nil, nil, nil, nil, nil, []string{"hooks-bundle"}, "", "", "local", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify skill was linked
+	if _, err := os.Readlink(filepath.Join(linkDir, "pdf")); err != nil {
+		t.Errorf("expected skill link to exist, got error: %v", err)
+	}
+
+	// Verify hooks were linked
+	settingsPath := filepath.Join(hooksTargetDir, "settings.local.json")
+	data, err := os.ReadFile(settingsPath)
+	if err != nil {
+		t.Fatalf("expected settings.local.json to exist, got error: %v", err)
+	}
+	if !contains(string(data), "PreToolUse") {
+		t.Errorf("expected settings.local.json to contain 'PreToolUse'")
+	}
+}
+
+func TestRunLinkNonInteractive_BundleOnlyHooks(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithHooks(t)
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
+	mcpTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
+
+	// Set up bundles directory via XDG_CONFIG_HOME
+	configHome := t.TempDir()
+	bundlesDir := filepath.Join(configHome, "skill-keeper", "bundles")
+	if err := os.MkdirAll(bundlesDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+
+	// Create a bundle with ONLY hooks (no skills/commands)
+	bundleContent := `name: hooks-only-bundle
+description: Bundle with only hooks
+hooks:
+  - test-repo
+`
+	if err := os.WriteFile(filepath.Join(bundlesDir, "hooks-only-bundle.yaml"), []byte(bundleContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, hooksTargetDir, nil, nil, nil, nil, nil, []string{"hooks-only-bundle"}, "", "", "local", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify hooks were linked
+	settingsPath := filepath.Join(hooksTargetDir, "settings.local.json")
+	data, err := os.ReadFile(settingsPath)
+	if err != nil {
+		t.Fatalf("expected settings.local.json to exist, got error: %v", err)
+	}
+	if !contains(string(data), "PreToolUse") {
+		t.Errorf("expected settings.local.json to contain 'PreToolUse'")
+	}
+}
+
+func TestRunLinkNonInteractive_BundleHooksWithExplicitHooks(t *testing.T) {
+	pluginsDir := setupLinkTestPluginsWithHooks(t)
+
+	// Add a second repo with different hooks
+	repoPath2 := filepath.Join(pluginsDir, "other-repo")
+	for _, dir := range []string{
+		filepath.Join(repoPath2, ".git"),
+		filepath.Join(repoPath2, ".claude-plugin"),
+		filepath.Join(repoPath2, "hooks"),
+	} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	marketplace2 := `{"name": "other-repo", "owner": {"name": "Test", "email": "test@example.com"}, "plugins": []}`
+	if err := os.WriteFile(filepath.Join(repoPath2, ".claude-plugin", "marketplace.json"), []byte(marketplace2), 0644); err != nil {
+		t.Fatal(err)
+	}
+	hooksJSON2 := `{"hooks": {"PostToolUse": [{"hooks": [{"type": "command", "command": "echo 'post'"}]}]}}`
+	if err := os.WriteFile(filepath.Join(repoPath2, "hooks", "hooks.json"), []byte(hooksJSON2), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	linkDir := filepath.Join(t.TempDir(), "skills")
+	commandsLinkDir := filepath.Join(t.TempDir(), "commands")
+	agentsLinkDir := filepath.Join(t.TempDir(), "agents")
+	mcpTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
+
+	// Set up bundles directory via XDG_CONFIG_HOME
+	configHome := t.TempDir()
+	bundlesDir := filepath.Join(configHome, "skill-keeper", "bundles")
+	if err := os.MkdirAll(bundlesDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+
+	// Create a bundle with test-repo hooks
+	bundleContent := `name: partial-hooks-bundle
+description: Bundle with one hooks repo
+hooks:
+  - test-repo
+`
+	if err := os.WriteFile(filepath.Join(bundlesDir, "partial-hooks-bundle.yaml"), []byte(bundleContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Link both bundle and explicit --hooks flag
+	err := runLinkNonInteractive(pluginsDir, linkDir, commandsLinkDir, agentsLinkDir, mcpTargetDir, hooksTargetDir, nil, nil, nil, []string{"other-repo"}, nil, []string{"partial-hooks-bundle"}, "", "", "local", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error = %v", err)
+	}
+
+	// Verify settings.local.json was created with hooks from both repos
+	settingsPath := filepath.Join(hooksTargetDir, "settings.local.json")
+	data, err := os.ReadFile(settingsPath)
+	if err != nil {
+		t.Fatalf("expected settings.local.json to exist, got error: %v", err)
+	}
+	content := string(data)
+	if !contains(content, "PreToolUse") {
+		t.Errorf("expected settings.local.json to contain 'PreToolUse' from bundle, got: %s", content)
+	}
+	if !contains(content, "PostToolUse") {
+		t.Errorf("expected settings.local.json to contain 'PostToolUse' from --hooks flag, got: %s", content)
 	}
 }

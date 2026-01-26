@@ -53,6 +53,12 @@ func runBundleShow(cmd *cobra.Command, args []string) error {
 	}
 
 	fmt.Println()
+	fmt.Printf("Hooks (%d repos):\n", len(b.Hooks))
+	for _, repoName := range b.Hooks {
+		fmt.Printf("  %s\n", repoName)
+	}
+
+	fmt.Println()
 	fmt.Printf("MCP Servers (%d):\n", len(b.MCPServers))
 	for _, name := range b.MCPServers {
 		fmt.Printf("  %s\n", name)

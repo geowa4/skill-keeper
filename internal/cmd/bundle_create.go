@@ -106,7 +106,7 @@ func runBundleCreate(cmd *cobra.Command, args []string) error {
 	}
 
 	selected := result.SelectedItems()
-	if len(selected.Skills) == 0 && len(selected.Commands) == 0 && len(selected.MCPServers) == 0 && len(selected.Agents) == 0 {
+	if len(selected.Skills) == 0 && len(selected.Commands) == 0 && len(selected.MCPServers) == 0 && len(selected.Agents) == 0 && len(selected.Hooks) == 0 {
 		fmt.Println("No items selected. Bundle not created.")
 		return nil
 	}
@@ -150,6 +150,17 @@ func runBundleCreate(cmd *cobra.Command, args []string) error {
 		agentRefs = append(agentRefs, relPath)
 	}
 
+	// Collect unique repo names for selected hooks
+	// Hooks are stored by repo name in bundles
+	hookRepoSet := make(map[string]bool)
+	for _, h := range selected.Hooks {
+		hookRepoSet[h.RepoName] = true
+	}
+	var hookRepoRefs []string
+	for repoName := range hookRepoSet {
+		hookRepoRefs = append(hookRepoRefs, repoName)
+	}
+
 	b := bundle.Bundle{
 		Name:        name,
 		Description: description,
@@ -157,6 +168,7 @@ func runBundleCreate(cmd *cobra.Command, args []string) error {
 		Commands:    commandRefs,
 		MCPServers:  mcpServerNames,
 		Agents:      agentRefs,
+		Hooks:       hookRepoRefs,
 	}
 
 	bundlesDir := config.BundlesDir()
@@ -164,7 +176,7 @@ func runBundleCreate(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("saving bundle: %w", err)
 	}
 
-	totalItems := len(skillRefs) + len(commandRefs) + len(mcpServerNames) + len(agentRefs)
+	totalItems := len(skillRefs) + len(commandRefs) + len(mcpServerNames) + len(agentRefs) + len(hookRepoRefs)
 	fmt.Printf("Bundle '%s' created with %d item%s", name, totalItems, pluralS(totalItems))
 	var breakdown []string
 	if len(skillRefs) > 0 {
@@ -175,6 +187,9 @@ func runBundleCreate(cmd *cobra.Command, args []string) error {
 	}
 	if len(agentRefs) > 0 {
 		breakdown = append(breakdown, fmt.Sprintf("%d agent%s", len(agentRefs), pluralS(len(agentRefs))))
+	}
+	if len(hookRepoRefs) > 0 {
+		breakdown = append(breakdown, fmt.Sprintf("%d hook repo%s", len(hookRepoRefs), pluralS(len(hookRepoRefs))))
 	}
 	if len(mcpServerNames) > 0 {
 		breakdown = append(breakdown, fmt.Sprintf("%d MCP server%s", len(mcpServerNames), pluralS(len(mcpServerNames))))

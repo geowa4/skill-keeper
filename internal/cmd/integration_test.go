@@ -170,7 +170,7 @@ func TestIntegration_InitListLinkSkill(t *testing.T) {
 		t.Fatalf("expected 1 match for 'pdf', got %d", len(matches))
 	}
 
-	if err := runLinkNonInteractive(pluginsDir, linkDir, commandsDir, agentsDir, mcpTargetDir, []string{"pdf"}, nil, nil, nil, nil, "", "", false); err != nil {
+	if err := runLinkNonInteractive(pluginsDir, linkDir, commandsDir, agentsDir, mcpTargetDir, ".claude", []string{"pdf"}, nil, nil, nil, nil, nil, "", "", "local", false); err != nil {
 		t.Fatalf("runLinkNonInteractive() error: %v", err)
 	}
 
@@ -642,7 +642,7 @@ func TestIntegration_LinkCommand(t *testing.T) {
 		t.Fatalf("expected 1 match for 'review', got %d", len(matches))
 	}
 
-	if err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, nil, []string{"review"}, nil, nil, nil, "", "", false); err != nil {
+	if err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, ".claude", nil, []string{"review"}, nil, nil, nil, nil, "", "", "local", false); err != nil {
 		t.Fatalf("runLinkNonInteractive() error: %v", err)
 	}
 
@@ -1246,7 +1246,7 @@ func TestIntegration_LinkMCPServer(t *testing.T) {
 	mcpTargetDir := t.TempDir()
 
 	// Link an MCP server
-	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, nil, nil, nil, []string{"test-mcp"}, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, ".claude", nil, nil, nil, nil, []string{"test-mcp"}, nil, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error: %v", err)
 	}
@@ -1291,7 +1291,7 @@ func TestIntegration_LinkMultipleMCPServers(t *testing.T) {
 	mcpTargetDir := t.TempDir()
 
 	// Link multiple servers
-	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, nil, nil, nil, []string{"server-a", "server-b"}, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, ".claude", nil, nil, nil, nil, []string{"server-a", "server-b"}, nil, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error: %v", err)
 	}
@@ -1330,7 +1330,7 @@ func TestIntegration_LinkMCPServerNotFound(t *testing.T) {
 	mcpTargetDir := t.TempDir()
 
 	// Try to link non-existent MCP server
-	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, nil, nil, nil, []string{"nonexistent-mcp"}, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, ".claude", nil, nil, nil, nil, []string{"nonexistent-mcp"}, nil, "", "", "local", false)
 	if err == nil {
 		t.Fatal("expected error for non-existent MCP server")
 	}
@@ -1364,7 +1364,7 @@ func TestIntegration_MergeIntoExistingMCPJSON(t *testing.T) {
 	}
 
 	// Link new server (should merge)
-	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, nil, nil, nil, []string{"new-server"}, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, ".claude", nil, nil, nil, nil, []string{"new-server"}, nil, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error: %v", err)
 	}
@@ -1435,7 +1435,7 @@ func TestIntegration_LinkBundleWithMCPServers(t *testing.T) {
 	agentsDir := filepath.Join(t.TempDir(), ".claude", "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, nil, nil, nil, nil, []string{"full-bundle"}, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, ".claude", nil, nil, nil, nil, nil, []string{"full-bundle"}, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error: %v", err)
 	}
@@ -1482,7 +1482,7 @@ func TestIntegration_LinkMCPDryRun(t *testing.T) {
 	mcpTargetDir := t.TempDir()
 
 	// Dry run should not create .mcp.json
-	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, nil, nil, nil, []string{"dry-run-mcp"}, nil, "", "", true)
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, ".claude", nil, nil, nil, nil, []string{"dry-run-mcp"}, nil, "", "", "local", true)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error: %v", err)
 	}
@@ -1519,7 +1519,7 @@ func TestIntegration_LinkMCPWithSkillsAndCommands(t *testing.T) {
 	mcpTargetDir := t.TempDir()
 
 	// Link skill, command, and MCP server together
-	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, []string{"pdf"}, []string{"review"}, nil, []string{"full-mcp"}, nil, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, ".claude", []string{"pdf"}, []string{"review"}, nil, nil, []string{"full-mcp"}, nil, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error: %v", err)
 	}
@@ -1579,7 +1579,7 @@ func TestIntegration_MCPOnlyBundle(t *testing.T) {
 	agentsDir := filepath.Join(t.TempDir(), ".claude", "agents")
 	mcpTargetDir := t.TempDir()
 
-	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, nil, nil, nil, nil, []string{"mcp-only-bundle"}, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, ".claude", nil, nil, nil, nil, nil, []string{"mcp-only-bundle"}, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error: %v", err)
 	}
@@ -1625,7 +1625,7 @@ func TestIntegration_BundleMCPDuplicateWithFlag(t *testing.T) {
 	mcpTargetDir := t.TempDir()
 
 	// Link with both --mcp and --bundle referencing the same server
-	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, nil, nil, nil, []string{"shared-mcp"}, []string{"dup-bundle"}, "", "", false)
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, ".claude", nil, nil, nil, nil, []string{"shared-mcp"}, []string{"dup-bundle"}, "", "", "local", false)
 	if err != nil {
 		t.Fatalf("runLinkNonInteractive() error: %v", err)
 	}
@@ -1637,5 +1637,427 @@ func TestIntegration_BundleMCPDuplicateWithFlag(t *testing.T) {
 	}
 	if len(servers) != 1 {
 		t.Fatalf("expected 1 server (no duplicates), got %d", len(servers))
+	}
+}
+
+// --- Hook Integration Tests ---
+
+// testHook defines a hook fixture for testing.
+type testHook struct {
+	event   string
+	matcher string
+	hType   string
+	command string
+	timeout int
+}
+
+// createTestRepoWithHooks creates a test repository with hooks defined.
+func createTestRepoWithHooks(t *testing.T, pluginsDir, repoName string, plugins []testPlugin, hooks []testHook) string {
+	t.Helper()
+	repoPath := createTestRepo(t, pluginsDir, repoName, plugins)
+
+	// Only add hooks.json if there are hooks
+	if len(hooks) == 0 {
+		return repoPath
+	}
+
+	hooksDir := filepath.Join(repoPath, "hooks")
+	if err := os.MkdirAll(hooksDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Group hooks by event for JSON structure
+	hooksByEvent := make(map[string][]testHook)
+	for _, h := range hooks {
+		hooksByEvent[h.event] = append(hooksByEvent[h.event], h)
+	}
+
+	// Build hooks.json content
+	var eventEntries []string
+	for event, eventHooks := range hooksByEvent {
+		// Group by matcher within event
+		hooksByMatcher := make(map[string][]testHook)
+		for _, h := range eventHooks {
+			hooksByMatcher[h.matcher] = append(hooksByMatcher[h.matcher], h)
+		}
+
+		var matcherEntries []string
+		for matcher, matcherHooks := range hooksByMatcher {
+			var hookCommands []string
+			for _, h := range matcherHooks {
+				cmd := fmt.Sprintf(`{"type": %q, "command": %q`, h.hType, h.command)
+				if h.timeout > 0 {
+					cmd += fmt.Sprintf(`, "timeout": %d`, h.timeout)
+				}
+				cmd += "}"
+				hookCommands = append(hookCommands, cmd)
+			}
+			matcherEntry := fmt.Sprintf(`{"matcher": %q, "hooks": [%s]}`, matcher, strings.Join(hookCommands, ", "))
+			if matcher == "" {
+				matcherEntry = fmt.Sprintf(`{"hooks": [%s]}`, strings.Join(hookCommands, ", "))
+			}
+			matcherEntries = append(matcherEntries, matcherEntry)
+		}
+		eventEntries = append(eventEntries, fmt.Sprintf(`%q: [%s]`, event, strings.Join(matcherEntries, ", ")))
+	}
+
+	hooksJSON := fmt.Sprintf(`{"hooks": {%s}}`, strings.Join(eventEntries, ", "))
+	hooksPath := filepath.Join(hooksDir, "hooks.json")
+	if err := os.WriteFile(hooksPath, []byte(hooksJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	return repoPath
+}
+
+func TestIntegration_HookDiscoveryFromPluginRepos(t *testing.T) {
+	_, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	// Create repo with hooks
+	createTestRepoWithHooks(t, pluginsDir, "hooks-repo", []testPlugin{
+		{name: "test-plugin", source: "./skills", skills: []testSkill{{name: "dummy", description: "Dummy skill"}}},
+	}, []testHook{
+		{event: "PreToolUse", matcher: "Bash", hType: "command", command: "echo 'pre-bash'", timeout: 5},
+		{event: "Stop", matcher: "", hType: "command", command: "./verify.sh", timeout: 30},
+	})
+
+	// Discover hooks
+	hooks, err := plugin.DiscoverHooks(pluginsDir)
+	if err != nil {
+		t.Fatalf("DiscoverHooks() error: %v", err)
+	}
+
+	if len(hooks) != 2 {
+		t.Fatalf("expected 2 hooks, got %d", len(hooks))
+	}
+
+	// Verify hook metadata
+	foundPreToolUse := false
+	foundStop := false
+	for _, h := range hooks {
+		if h.Event == "PreToolUse" {
+			foundPreToolUse = true
+			if h.Matcher != "Bash" {
+				t.Errorf("PreToolUse matcher = %q, want Bash", h.Matcher)
+			}
+			if h.Timeout != 5 {
+				t.Errorf("PreToolUse timeout = %d, want 5", h.Timeout)
+			}
+		}
+		if h.Event == "Stop" {
+			foundStop = true
+			if h.Command != "./verify.sh" {
+				t.Errorf("Stop command = %q, want ./verify.sh", h.Command)
+			}
+		}
+		if h.RepoName != "hooks-repo" {
+			t.Errorf("hook repo = %q, want hooks-repo", h.RepoName)
+		}
+	}
+
+	if !foundPreToolUse {
+		t.Error("PreToolUse hook not found")
+	}
+	if !foundStop {
+		t.Error("Stop hook not found")
+	}
+}
+
+func TestIntegration_LinkHooks(t *testing.T) {
+	_, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	// Create repo with hooks
+	createTestRepoWithHooks(t, pluginsDir, "hooks-repo", []testPlugin{
+		{name: "p", source: "./skills", skills: []testSkill{{name: "s", description: "d"}}},
+	}, []testHook{
+		{event: "Stop", matcher: "", hType: "command", command: "./verify.sh", timeout: 30},
+	})
+
+	// Setup link directories
+	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
+	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	agentsDir := filepath.Join(t.TempDir(), ".claude", "agents")
+	mcpTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
+
+	// Link hooks
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, hooksTargetDir, nil, nil, nil, []string{"hooks-repo"}, nil, nil, "", "", "local", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error: %v", err)
+	}
+
+	// Verify settings.local.json was created
+	settingsPath := filepath.Join(hooksTargetDir, "settings.local.json")
+	if _, err := os.Stat(settingsPath); os.IsNotExist(err) {
+		t.Fatal("settings.local.json was not created")
+	}
+
+	// Read and verify contents
+	data, err := os.ReadFile(settingsPath)
+	if err != nil {
+		t.Fatalf("ReadFile() error: %v", err)
+	}
+	content := string(data)
+	if !strings.Contains(content, "Stop") {
+		t.Errorf("settings.local.json should contain 'Stop', got: %s", content)
+	}
+	if !strings.Contains(content, "./verify.sh") {
+		t.Errorf("settings.local.json should contain './verify.sh', got: %s", content)
+	}
+}
+
+func TestIntegration_LinkHooksSharedScope(t *testing.T) {
+	_, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	// Create repo with hooks
+	createTestRepoWithHooks(t, pluginsDir, "hooks-repo", []testPlugin{
+		{name: "p", source: "./skills", skills: []testSkill{{name: "s", description: "d"}}},
+	}, []testHook{
+		{event: "Stop", matcher: "", hType: "command", command: "./verify.sh"},
+	})
+
+	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
+	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	agentsDir := filepath.Join(t.TempDir(), ".claude", "agents")
+	mcpTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
+
+	// Link hooks with shared scope
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, hooksTargetDir, nil, nil, nil, []string{"hooks-repo"}, nil, nil, "", "", "shared", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error: %v", err)
+	}
+
+	// Verify settings.json was created (not settings.local.json)
+	settingsPath := filepath.Join(hooksTargetDir, "settings.json")
+	if _, err := os.Stat(settingsPath); os.IsNotExist(err) {
+		t.Fatal("settings.json was not created for shared scope")
+	}
+
+	// Verify settings.local.json was NOT created
+	localPath := filepath.Join(hooksTargetDir, "settings.local.json")
+	if _, err := os.Stat(localPath); !os.IsNotExist(err) {
+		t.Error("settings.local.json should not exist when using shared scope")
+	}
+}
+
+func TestIntegration_LinkHooksNotFound(t *testing.T) {
+	_, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	// Create repo without hooks
+	createTestRepo(t, pluginsDir, "no-hooks-repo", []testPlugin{
+		{name: "p", source: "./skills", skills: []testSkill{{name: "s", description: "d"}}},
+	})
+
+	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
+	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	agentsDir := filepath.Join(t.TempDir(), ".claude", "agents")
+	mcpTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
+
+	// Try to link non-existent hooks repo
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, hooksTargetDir, nil, nil, nil, []string{"nonexistent-repo"}, nil, nil, "", "", "local", false)
+	if err == nil {
+		t.Fatal("expected error for non-existent hooks repo")
+	}
+	if !strings.Contains(err.Error(), "nonexistent-repo") {
+		t.Errorf("error message should mention repo name: %v", err)
+	}
+}
+
+func TestIntegration_BundleWithHooks(t *testing.T) {
+	_, _, pluginsDir, bundlesDir := setupIntegrationEnv(t)
+
+	if err := os.MkdirAll(bundlesDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create repo with skills and hooks
+	createTestRepoWithHooks(t, pluginsDir, "test-repo", []testPlugin{
+		{
+			name:   "test-plugin",
+			source: "./skills",
+			skills: []testSkill{{name: "pdf", description: "PDF tools"}},
+		},
+	}, []testHook{
+		{event: "PreToolUse", matcher: "Bash", hType: "command", command: "echo 'pre'"},
+		{event: "Stop", matcher: "", hType: "command", command: "./verify.sh"},
+	})
+
+	// Create bundle with skill and hooks
+	b := bundle.Bundle{
+		Name:        "hooks-bundle",
+		Description: "Bundle with hooks",
+		Skills: []string{
+			"test-repo/skills/pdf",
+		},
+		Hooks: []string{
+			"test-repo",
+		},
+	}
+	if err := bundle.Save(bundlesDir, b); err != nil {
+		t.Fatal(err)
+	}
+
+	// Load and verify the bundle
+	loaded, err := bundle.Load(bundlesDir, "hooks-bundle")
+	if err != nil {
+		t.Fatalf("bundle.Load() error: %v", err)
+	}
+
+	if len(loaded.Skills) != 1 {
+		t.Errorf("expected 1 skill, got %d", len(loaded.Skills))
+	}
+	if len(loaded.Hooks) != 1 {
+		t.Errorf("expected 1 hook repo in bundle, got %d", len(loaded.Hooks))
+	}
+	if loaded.Hooks[0] != "test-repo" {
+		t.Errorf("expected hook repo 'test-repo', got %q", loaded.Hooks[0])
+	}
+}
+
+func TestIntegration_LinkBundleWithHooks(t *testing.T) {
+	_, _, pluginsDir, bundlesDir := setupIntegrationEnv(t)
+
+	if err := os.MkdirAll(bundlesDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create repo with skills and hooks
+	createTestRepoWithHooks(t, pluginsDir, "test-repo", []testPlugin{
+		{
+			name:   "test-plugin",
+			source: "./skills",
+			skills: []testSkill{{name: "pdf", description: "PDF tools"}},
+		},
+	}, []testHook{
+		{event: "Stop", matcher: "", hType: "command", command: "./verify.sh"},
+	})
+
+	// Create bundle with skill and hooks
+	b := bundle.Bundle{
+		Name:        "full-bundle",
+		Description: "Bundle with everything",
+		Skills: []string{
+			"test-repo/skills/pdf",
+		},
+		Hooks: []string{
+			"test-repo",
+		},
+	}
+	if err := bundle.Save(bundlesDir, b); err != nil {
+		t.Fatal(err)
+	}
+
+	// Link the bundle
+	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
+	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	agentsDir := filepath.Join(t.TempDir(), ".claude", "agents")
+	mcpTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
+
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, hooksTargetDir, nil, nil, nil, nil, nil, []string{"full-bundle"}, "", "", "local", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error: %v", err)
+	}
+
+	// Verify skill was linked
+	skillLink := filepath.Join(skillsDir, "pdf")
+	if _, err := os.Lstat(skillLink); os.IsNotExist(err) {
+		t.Error("skill symlink was not created")
+	}
+
+	// Verify hooks were linked
+	settingsPath := filepath.Join(hooksTargetDir, "settings.local.json")
+	data, err := os.ReadFile(settingsPath)
+	if err != nil {
+		t.Fatalf("ReadFile() error: %v", err)
+	}
+	if !strings.Contains(string(data), "Stop") {
+		t.Error("settings.local.json should contain 'Stop' hook")
+	}
+}
+
+func TestIntegration_LinkHooksDryRun(t *testing.T) {
+	_, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	createTestRepoWithHooks(t, pluginsDir, "hooks-repo", []testPlugin{
+		{name: "p", source: "./skills", skills: []testSkill{{name: "s", description: "d"}}},
+	}, []testHook{
+		{event: "Stop", matcher: "", hType: "command", command: "./verify.sh"},
+	})
+
+	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
+	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	agentsDir := filepath.Join(t.TempDir(), ".claude", "agents")
+	mcpTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
+
+	// Dry run should not create settings file
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, hooksTargetDir, nil, nil, nil, []string{"hooks-repo"}, nil, nil, "", "", "local", true)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error: %v", err)
+	}
+
+	// Verify settings.local.json was NOT created
+	settingsPath := filepath.Join(hooksTargetDir, "settings.local.json")
+	if _, err := os.Stat(settingsPath); !os.IsNotExist(err) {
+		t.Error("settings.local.json should not be created in dry-run mode")
+	}
+}
+
+func TestIntegration_LinkHooksWithSkillsAndMCP(t *testing.T) {
+	_, _, pluginsDir, _ := setupIntegrationEnv(t)
+
+	// Create repo with skills, MCP servers, and hooks
+	repoPath := createTestRepoWithHooks(t, pluginsDir, "full-repo", []testPlugin{
+		{
+			name:   "full-plugin",
+			source: "./skills",
+			skills: []testSkill{{name: "pdf", description: "PDF tools"}},
+		},
+	}, []testHook{
+		{event: "Stop", matcher: "", hType: "command", command: "./verify.sh"},
+	})
+
+	// Add MCP servers
+	mcpJSON := `{"mcpServers": {"full-mcp": {"type": "http", "url": "https://full.example.com"}}}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "mcp-servers.json"), []byte(mcpJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	skillsDir := filepath.Join(t.TempDir(), ".claude", "skills")
+	commandsDir := filepath.Join(t.TempDir(), ".claude", "commands")
+	agentsDir := filepath.Join(t.TempDir(), ".claude", "agents")
+	mcpTargetDir := t.TempDir()
+	hooksTargetDir := filepath.Join(t.TempDir(), ".claude")
+
+	// Link skill, MCP server, and hooks together
+	err := runLinkNonInteractive(pluginsDir, skillsDir, commandsDir, agentsDir, mcpTargetDir, hooksTargetDir, []string{"pdf"}, nil, nil, []string{"full-repo"}, []string{"full-mcp"}, nil, "", "", "local", false)
+	if err != nil {
+		t.Fatalf("runLinkNonInteractive() error: %v", err)
+	}
+
+	// Verify skill was linked
+	if _, err := os.Lstat(filepath.Join(skillsDir, "pdf")); os.IsNotExist(err) {
+		t.Error("skill not linked")
+	}
+
+	// Verify MCP server was linked
+	mcpData, err := mcp.ReadFile(filepath.Join(mcpTargetDir, ".mcp.json"))
+	if err != nil {
+		t.Fatalf("ReadFile() error: %v", err)
+	}
+	if len(mcpData) != 1 || mcpData[0].Name != "full-mcp" {
+		t.Error("MCP server not linked correctly")
+	}
+
+	// Verify hooks were linked
+	settingsData, err := os.ReadFile(filepath.Join(hooksTargetDir, "settings.local.json"))
+	if err != nil {
+		t.Fatalf("ReadFile() error: %v", err)
+	}
+	if !strings.Contains(string(settingsData), "Stop") {
+		t.Error("hooks not linked correctly")
 	}
 }

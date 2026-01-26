@@ -56,6 +56,7 @@ type Repository struct {
 	Marketplace Marketplace
 	MCPServers  []MCPServer // MCP servers from .claude-plugin/mcp-servers.json
 	Agents      []Agent     // Agents auto-discovered from agents/ directories
+	Hooks       []Hook      // Hooks from hooks/hooks.json files
 }
 
 // MCPServerType represents the transport type for an MCP server.
@@ -66,6 +67,21 @@ const (
 	MCPServerTypeStdio MCPServerType = "stdio"
 	MCPServerTypeSSE   MCPServerType = "sse"
 )
+
+// Hook represents a hook configuration from a plugin.
+// Hooks are defined in hooks/hooks.json files within plugins.
+type Hook struct {
+	Event       string      // Hook event name (e.g., "PreToolUse", "PostToolUse", "Stop")
+	Matcher     string      // Pattern to match tool names (regex supported)
+	Type        string      // Hook execution type: "command" or "prompt"
+	Command     string      // Bash command to execute (for type: "command")
+	Prompt      string      // Prompt to send to LLM (for type: "prompt")
+	Timeout     int         // Optional timeout in seconds
+	Description string      // Description of the hook (from plugin hooks.json)
+	RepoName    string      // Name of containing repository
+	PluginName  string      // Name of containing plugin (empty if repo-level)
+	SourcePath  string      // Path to the hooks.json file
+}
 
 // MCPServer represents an MCP server configuration.
 // It supports all three transport types: HTTP, Stdio, and SSE.

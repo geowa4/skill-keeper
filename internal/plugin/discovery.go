@@ -38,6 +38,8 @@ func DiscoverSkills(pluginsDir string) ([]Repository, error) {
 		}
 		// Resolve agents for this repository
 		repo.Agents = ResolveAgents(repo)
+		// Resolve hooks for this repository
+		repo.Hooks = ResolveHooks(repo)
 		repos = append(repos, repo)
 	}
 
