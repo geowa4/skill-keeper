@@ -9,7 +9,7 @@ import (
 	"github.com/geowa4/skill-keeper/internal/plugin"
 )
 
-// setupPluginRepo creates a test repository with an mcp-servers.json file.
+// setupPluginRepo creates a test repository with inline mcpServers in plugin.json.
 func setupPluginRepo(t *testing.T, pluginsDir, repoName, mcpServers string) string {
 	t.Helper()
 	repoPath := filepath.Join(pluginsDir, repoName)
@@ -20,7 +20,8 @@ func setupPluginRepo(t *testing.T, pluginsDir, repoName, mcpServers string) stri
 		t.Fatal(err)
 	}
 	if mcpServers != "" {
-		if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "mcp-servers.json"), []byte(mcpServers), 0644); err != nil {
+		// Write to plugin.json with inline mcpServers (per official spec)
+		if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "plugin.json"), []byte(mcpServers), 0644); err != nil {
 			t.Fatal(err)
 		}
 	}

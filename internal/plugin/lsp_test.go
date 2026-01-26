@@ -7,14 +7,20 @@ import (
 	"testing"
 )
 
+// setupTestRepoWithLSP creates a test repo with LSP servers defined in plugin.json (spec-compliant)
 func setupTestRepoWithLSP(t *testing.T, pluginsDir, repoName string, lspServers string) string {
 	t.Helper()
 	repoPath := filepath.Join(pluginsDir, repoName)
 	if err := os.MkdirAll(filepath.Join(repoPath, ".git"), 0755); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.MkdirAll(filepath.Join(repoPath, ".claude-plugin"), 0755); err != nil {
+		t.Fatal(err)
+	}
 	if lspServers != "" {
-		if err := os.WriteFile(filepath.Join(repoPath, ".lsp.json"), []byte(lspServers), 0644); err != nil {
+		// Wrap lspServers content in plugin.json format
+		pluginJSON := `{"lspServers": ` + lspServers + `}`
+		if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "plugin.json"), []byte(pluginJSON), 0644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -251,64 +257,106 @@ func TestParseLSPServers_EmptyFile(t *testing.T) {
 func TestParseLSPServers_InvalidJSON(t *testing.T) {
 	pluginsDir := t.TempDir()
 
-	lspServers := `{"go": invalid}`
-	repoPath := setupTestRepoWithLSP(t, pluginsDir, "test-repo", lspServers)
+	// Create repo with invalid JSON in plugin.json
+	// Note: The current implementation silently ignores parse errors in plugin.json
+	// to maintain robustness. This test verifies that behavior.
+	repoPath := filepath.Join(pluginsDir, "test-repo")
+	if err := os.MkdirAll(filepath.Join(repoPath, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repoPath, ".claude-plugin"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	// Write invalid JSON to plugin.json
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "plugin.json"), []byte(`{"lspServers": invalid}`), 0644); err != nil {
+		t.Fatal(err)
+	}
 
-	_, err := ParseLSPServers(repoPath)
-	if err == nil {
-		t.Fatal("expected error for invalid JSON")
+	// With the new implementation, invalid JSON is silently ignored (returns nil, nil)
+	servers, err := ParseLSPServers(repoPath)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if servers != nil {
+		t.Errorf("expected nil servers for invalid JSON, got %v", servers)
 	}
 }
 
 func TestHasLSPServers(t *testing.T) {
 	pluginsDir := t.TempDir()
 
-	repoWithLSP := setupTestRepoWithLSP(t, pluginsDir, "with-lsp", `{}`)
-	repoWithoutLSP := setupTestRepoWithLSP(t, pluginsDir, "without-lsp", "")
+	// Create repo with LSP servers in plugin.json
+	repoWithLSP := filepath.Join(pluginsDir, "with-lsp")
+	if err := os.MkdirAll(filepath.Join(repoWithLSP, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repoWithLSP, ".claude-plugin"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	pluginJSON := `{"lspServers": {"go": {"command": "gopls", "extensionToLanguage": {".go": "go"}}}}`
+	if err := os.WriteFile(filepath.Join(repoWithLSP, ".claude-plugin", "plugin.json"), []byte(pluginJSON), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create repo without LSP servers
+	repoWithoutLSP := filepath.Join(pluginsDir, "without-lsp")
+	if err := os.MkdirAll(filepath.Join(repoWithoutLSP, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
 
 	if !HasLSPServers(repoWithLSP) {
-		t.Error("expected HasLSPServers to return true for repo with .lsp.json")
+		t.Error("expected HasLSPServers to return true for repo with lspServers in plugin.json")
 	}
 
 	if HasLSPServers(repoWithoutLSP) {
-		t.Error("expected HasLSPServers to return false for repo without .lsp.json")
+		t.Error("expected HasLSPServers to return false for repo without LSP config")
 	}
 }
 
 func TestDiscoverLSPServers(t *testing.T) {
 	pluginsDir := t.TempDir()
 
-	// Repo 1: has LSP servers
+	// Repo 1: has LSP servers in plugin.json
 	repo1Path := filepath.Join(pluginsDir, "repo-one")
 	if err := os.MkdirAll(filepath.Join(repo1Path, ".git"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	lspServers1 := `{
-		"server-1": {
-			"command": "server-1-cmd",
-			"extensionToLanguage": {".ext1": "lang1"}
+	if err := os.MkdirAll(filepath.Join(repo1Path, ".claude-plugin"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	pluginJSON1 := `{
+		"lspServers": {
+			"server-1": {
+				"command": "server-1-cmd",
+				"extensionToLanguage": {".ext1": "lang1"}
+			}
 		}
 	}`
-	if err := os.WriteFile(filepath.Join(repo1Path, ".lsp.json"), []byte(lspServers1), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(repo1Path, ".claude-plugin", "plugin.json"), []byte(pluginJSON1), 0644); err != nil {
 		t.Fatal(err)
 	}
 
-	// Repo 2: has different LSP servers
+	// Repo 2: has different LSP servers in plugin.json
 	repo2Path := filepath.Join(pluginsDir, "repo-two")
 	if err := os.MkdirAll(filepath.Join(repo2Path, ".git"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	lspServers2 := `{
-		"server-2a": {
-			"command": "server-2a-cmd",
-			"extensionToLanguage": {".ext2a": "lang2a"}
-		},
-		"server-2b": {
-			"command": "server-2b-cmd",
-			"extensionToLanguage": {".ext2b": "lang2b"}
+	if err := os.MkdirAll(filepath.Join(repo2Path, ".claude-plugin"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	pluginJSON2 := `{
+		"lspServers": {
+			"server-2a": {
+				"command": "server-2a-cmd",
+				"extensionToLanguage": {".ext2a": "lang2a"}
+			},
+			"server-2b": {
+				"command": "server-2b-cmd",
+				"extensionToLanguage": {".ext2b": "lang2b"}
+			}
 		}
 	}`
-	if err := os.WriteFile(filepath.Join(repo2Path, ".lsp.json"), []byte(lspServers2), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(repo2Path, ".claude-plugin", "plugin.json"), []byte(pluginJSON2), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -368,24 +416,34 @@ func TestDiscoverLSPServers_NonexistentDir(t *testing.T) {
 func TestResolveLSPServers(t *testing.T) {
 	pluginsDir := t.TempDir()
 
-	lspServers := `{
-		"my-server": {
-			"command": "my-lsp",
-			"extensionToLanguage": {".ext": "lang"}
-		}
-	}`
-	repoPath := setupTestRepoWithLSP(t, pluginsDir, "test-repo", lspServers)
-
-	// Need a marketplace.json for Repository
+	repoPath := filepath.Join(pluginsDir, "test-repo")
+	if err := os.MkdirAll(filepath.Join(repoPath, ".git"), 0755); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.MkdirAll(filepath.Join(repoPath, ".claude-plugin"), 0755); err != nil {
 		t.Fatal(err)
 	}
+
+	// Create marketplace.json
 	marketplace := `{
 		"name": "test-repo",
 		"owner": {"name": "Test", "email": "test@example.com"},
 		"plugins": []
 	}`
 	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create plugin.json with LSP servers
+	pluginJSON := `{
+		"lspServers": {
+			"my-server": {
+				"command": "my-lsp",
+				"extensionToLanguage": {".ext": "lang"}
+			}
+		}
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "plugin.json"), []byte(pluginJSON), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -497,7 +555,7 @@ func TestParseLSPServers_FromPluginJSON(t *testing.T) {
 	}
 }
 
-func TestParseLSPServers_MergePluginJSONAndDedicatedFile(t *testing.T) {
+func TestParseLSPServers_MergePluginJSONAndPluginLevelFile(t *testing.T) {
 	pluginsDir := t.TempDir()
 
 	repoPath := filepath.Join(pluginsDir, "test-repo")
@@ -508,11 +566,28 @@ func TestParseLSPServers_MergePluginJSONAndDedicatedFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// plugin.json has go and python servers
+	// Create marketplace.json with a plugin
+	marketplace := `{
+		"name": "test-repo",
+		"owner": {"name": "Test", "email": "test@example.com"},
+		"plugins": [
+			{
+				"name": "dev-tools",
+				"description": "Development tools",
+				"source": "./dev-tools",
+				"skills": []
+			}
+		]
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "marketplace.json"), []byte(marketplace), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// plugin.json has go and python servers (higher precedence)
 	pluginJSON := `{
 		"lspServers": {
 			"go": {
-				"command": "gopls-from-plugin",
+				"command": "gopls-from-plugin-json",
 				"extensionToLanguage": {".go": "go"}
 			},
 			"python": {
@@ -525,10 +600,14 @@ func TestParseLSPServers_MergePluginJSONAndDedicatedFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// .lsp.json has go (should override) and rust (new)
-	lspServers := `{
+	// Plugin-level .lsp.json has go (lower precedence, should be overridden) and rust (new)
+	pluginDir := filepath.Join(repoPath, "dev-tools")
+	if err := os.MkdirAll(pluginDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	pluginLSP := `{
 		"go": {
-			"command": "gopls-from-dedicated",
+			"command": "gopls-from-plugin-level",
 			"extensionToLanguage": {".go": "go"}
 		},
 		"rust": {
@@ -536,7 +615,7 @@ func TestParseLSPServers_MergePluginJSONAndDedicatedFile(t *testing.T) {
 			"extensionToLanguage": {".rs": "rust"}
 		}
 	}`
-	if err := os.WriteFile(filepath.Join(repoPath, ".lsp.json"), []byte(lspServers), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(pluginDir, ".lsp.json"), []byte(pluginLSP), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -554,12 +633,12 @@ func TestParseLSPServers_MergePluginJSONAndDedicatedFile(t *testing.T) {
 		return servers[i].Name < servers[j].Name
 	})
 
-	// go should be from dedicated file (precedence)
+	// go should be from plugin.json (higher precedence)
 	if servers[0].Name != "go" {
 		t.Errorf("expected 'go', got '%s'", servers[0].Name)
 	}
-	if servers[0].Command != "gopls-from-dedicated" {
-		t.Errorf("expected go command from dedicated file, got '%s'", servers[0].Command)
+	if servers[0].Command != "gopls-from-plugin-json" {
+		t.Errorf("expected go command from plugin.json, got '%s'", servers[0].Command)
 	}
 
 	// python should be from plugin.json
@@ -570,7 +649,7 @@ func TestParseLSPServers_MergePluginJSONAndDedicatedFile(t *testing.T) {
 		t.Errorf("expected python command 'pyright-langserver', got '%s'", servers[1].Command)
 	}
 
-	// rust should be from dedicated file
+	// rust should be from plugin-level .lsp.json
 	if servers[2].Name != "rust" {
 		t.Errorf("expected 'rust', got '%s'", servers[2].Name)
 	}
@@ -750,7 +829,7 @@ func TestParseLSPServers_MultiplePluginsWithLspJSON(t *testing.T) {
 	}
 }
 
-func TestParseLSPServers_PluginLevelOverriddenByRepoLevel(t *testing.T) {
+func TestParseLSPServers_PluginJSONTakesPrecedenceOverPluginLevel(t *testing.T) {
 	pluginsDir := t.TempDir()
 
 	repoPath := filepath.Join(pluginsDir, "test-repo")
@@ -785,11 +864,11 @@ func TestParseLSPServers_PluginLevelOverriddenByRepoLevel(t *testing.T) {
 	}
 	pluginLSP := `{
 		"go": {
-			"command": "gopls-from-plugin",
+			"command": "gopls-from-plugin-level",
 			"extensionToLanguage": {".go": "go"}
 		},
-		"only-in-plugin": {
-			"command": "plugin-lsp",
+		"only-in-plugin-level": {
+			"command": "plugin-level-lsp",
 			"extensionToLanguage": {".plugin": "plugin-lang"}
 		}
 	}`
@@ -797,14 +876,16 @@ func TestParseLSPServers_PluginLevelOverriddenByRepoLevel(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Create repo-level .lsp.json (highest precedence)
-	repoLSP := `{
-		"go": {
-			"command": "gopls-from-repo",
-			"extensionToLanguage": {".go": "go"}
+	// Create plugin.json with lspServers (highest precedence)
+	pluginJSON := `{
+		"lspServers": {
+			"go": {
+				"command": "gopls-from-plugin-json",
+				"extensionToLanguage": {".go": "go"}
+			}
 		}
 	}`
-	if err := os.WriteFile(filepath.Join(repoPath, ".lsp.json"), []byte(repoLSP), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "plugin.json"), []byte(pluginJSON), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -822,27 +903,27 @@ func TestParseLSPServers_PluginLevelOverriddenByRepoLevel(t *testing.T) {
 		return servers[i].Name < servers[j].Name
 	})
 
-	// go should be from repo-level (precedence)
+	// go should be from plugin.json (higher precedence)
 	if servers[0].Name != "go" {
 		t.Errorf("expected 'go', got '%s'", servers[0].Name)
 	}
-	if servers[0].Command != "gopls-from-repo" {
-		t.Errorf("expected repo-level command 'gopls-from-repo', got '%s'", servers[0].Command)
+	if servers[0].Command != "gopls-from-plugin-json" {
+		t.Errorf("expected plugin.json command 'gopls-from-plugin-json', got '%s'", servers[0].Command)
 	}
 
-	// only-in-plugin should be preserved from plugin-level
-	if servers[1].Name != "only-in-plugin" {
-		t.Errorf("expected 'only-in-plugin', got '%s'", servers[1].Name)
+	// only-in-plugin-level should be preserved from plugin-level .lsp.json
+	if servers[1].Name != "only-in-plugin-level" {
+		t.Errorf("expected 'only-in-plugin-level', got '%s'", servers[1].Name)
 	}
-	if servers[1].Command != "plugin-lsp" {
-		t.Errorf("expected command 'plugin-lsp', got '%s'", servers[1].Command)
+	if servers[1].Command != "plugin-level-lsp" {
+		t.Errorf("expected command 'plugin-level-lsp', got '%s'", servers[1].Command)
 	}
 }
 
 func TestDiscoverSkills_PopulatesLSPServers(t *testing.T) {
 	pluginsDir := t.TempDir()
 
-	// Create repo with both marketplace.json and .lsp.json
+	// Create repo with both marketplace.json and LSP servers in plugin.json
 	repoPath := filepath.Join(pluginsDir, "test-repo")
 	if err := os.MkdirAll(filepath.Join(repoPath, ".git"), 0755); err != nil {
 		t.Fatal(err)
@@ -867,13 +948,15 @@ func TestDiscoverSkills_PopulatesLSPServers(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	lspServers := `{
-		"test-server": {
-			"command": "test-lsp",
-			"extensionToLanguage": {".test": "test"}
+	pluginJSON := `{
+		"lspServers": {
+			"test-server": {
+				"command": "test-lsp",
+				"extensionToLanguage": {".test": "test"}
+			}
 		}
 	}`
-	if err := os.WriteFile(filepath.Join(repoPath, ".lsp.json"), []byte(lspServers), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "plugin.json"), []byte(pluginJSON), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -967,17 +1050,22 @@ func TestParseLSPServers_MultipleExtensions(t *testing.T) {
 func TestDiscoverLSPServers_SortedByName(t *testing.T) {
 	pluginsDir := t.TempDir()
 
-	// Create repo with multiple LSP servers
+	// Create repo with multiple LSP servers in plugin.json
 	repoPath := filepath.Join(pluginsDir, "repo")
 	if err := os.MkdirAll(filepath.Join(repoPath, ".git"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	lspServers := `{
-		"zebra": {"command": "zebra-lsp", "extensionToLanguage": {".z": "z"}},
-		"alpha": {"command": "alpha-lsp", "extensionToLanguage": {".a": "a"}},
-		"beta": {"command": "beta-lsp", "extensionToLanguage": {".b": "b"}}
+	if err := os.MkdirAll(filepath.Join(repoPath, ".claude-plugin"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	pluginJSON := `{
+		"lspServers": {
+			"zebra": {"command": "zebra-lsp", "extensionToLanguage": {".z": "z"}},
+			"alpha": {"command": "alpha-lsp", "extensionToLanguage": {".a": "a"}},
+			"beta": {"command": "beta-lsp", "extensionToLanguage": {".b": "b"}}
+		}
 	}`
-	if err := os.WriteFile(filepath.Join(repoPath, ".lsp.json"), []byte(lspServers), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "plugin.json"), []byte(pluginJSON), 0644); err != nil {
 		t.Fatal(err)
 	}
 

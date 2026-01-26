@@ -65,7 +65,8 @@ func setupMCPTestPlugins(t *testing.T) string {
 		t.Fatal(err)
 	}
 
-	mcpServers := `{
+	// Write MCP servers as inline mcpServers in plugin.json (per official spec)
+	pluginJSON := `{
 		"mcpServers": {
 			"github-tools": {
 				"type": "stdio",
@@ -80,7 +81,7 @@ func setupMCPTestPlugins(t *testing.T) string {
 			}
 		}
 	}`
-	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "mcp-servers.json"), []byte(mcpServers), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "plugin.json"), []byte(pluginJSON), 0644); err != nil {
 		t.Fatal(err)
 	}
 

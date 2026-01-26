@@ -402,7 +402,7 @@ func setupLinkTestPluginsWithMCP(t *testing.T) string {
 		t.Fatal(err)
 	}
 
-	mcpServers := `{
+	pluginJSON := `{
 		"mcpServers": {
 			"github-tools": {
 				"type": "http",
@@ -415,7 +415,7 @@ func setupLinkTestPluginsWithMCP(t *testing.T) string {
 			}
 		}
 	}`
-	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "mcp-servers.json"), []byte(mcpServers), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "plugin.json"), []byte(pluginJSON), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -553,8 +553,8 @@ func TestRunLinkNonInteractive_MixedSkillsCommandsMCP(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	mcpServers := `{"mcpServers": {"github-tools": {"type": "http", "url": "https://api.github.com/mcp"}}}`
-	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "mcp-servers.json"), []byte(mcpServers), 0644); err != nil {
+	pluginJSON := `{"mcpServers": {"github-tools": {"type": "http", "url": "https://api.github.com/mcp"}}}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "plugin.json"), []byte(pluginJSON), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -653,7 +653,7 @@ func setupLinkTestPluginsWithMCPAndSkills(t *testing.T) string {
 		t.Fatal(err)
 	}
 
-	mcpServers := `{
+	pluginJSON := `{
 		"mcpServers": {
 			"github-tools": {
 				"type": "http",
@@ -666,7 +666,7 @@ func setupLinkTestPluginsWithMCPAndSkills(t *testing.T) string {
 			}
 		}
 	}`
-	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "mcp-servers.json"), []byte(mcpServers), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "plugin.json"), []byte(pluginJSON), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1769,19 +1769,22 @@ func setupLinkTestPluginsWithLSP(t *testing.T) string {
 		t.Fatal(err)
 	}
 
-	lspServers := `{
-		"go": {
-			"command": "gopls",
-			"args": ["serve"],
-			"extensionToLanguage": {".go": "go"}
-		},
-		"python": {
-			"command": "pyright-langserver",
-			"args": ["--stdio"],
-			"extensionToLanguage": {".py": "python"}
+	// Define LSP servers in plugin.json (spec-compliant)
+	pluginJSON := `{
+		"lspServers": {
+			"go": {
+				"command": "gopls",
+				"args": ["serve"],
+				"extensionToLanguage": {".go": "go"}
+			},
+			"python": {
+				"command": "pyright-langserver",
+				"args": ["--stdio"],
+				"extensionToLanguage": {".py": "python"}
+			}
 		}
 	}`
-	if err := os.WriteFile(filepath.Join(repoPath, ".lsp.json"), []byte(lspServers), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "plugin.json"), []byte(pluginJSON), 0644); err != nil {
 		t.Fatal(err)
 	}
 

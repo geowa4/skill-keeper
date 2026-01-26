@@ -54,7 +54,7 @@ type Repository struct {
 	Name        string
 	Path        string
 	Marketplace Marketplace
-	MCPServers  []MCPServer // MCP servers from .claude-plugin/mcp-servers.json
+	MCPServers  []MCPServer // MCP servers from .mcp.json or plugin.json
 	Agents      []Agent     // Agents auto-discovered from agents/ directories
 	Hooks       []Hook      // Hooks from hooks/hooks.json files
 	LSPServers  []LSPServer // LSP servers from .lsp.json files
@@ -87,7 +87,7 @@ type Hook struct {
 // MCPServer represents an MCP server configuration.
 // It supports all three transport types: HTTP, Stdio, and SSE.
 type MCPServer struct {
-	Name    string            // Server name (key in mcp-servers.json)
+	Name    string            // Server name (key in .mcp.json or mcpServers in plugin.json)
 	Type    MCPServerType     // Transport type: "http", "stdio", or "sse"
 	URL     string            // URL for HTTP/SSE transports
 	Headers map[string]string // HTTP headers for HTTP/SSE transports

@@ -54,8 +54,8 @@ skill-keeper link --hooks my-hooks-repo
 | **Command** | A `.md` file in a `commands/` directory defining a slash command |
 | **Agent** | A `.md` file in an `agents/` directory defining a subagent |
 | **Hook** | A hook configuration in `hooks/hooks.json` that triggers on Claude events |
-| **MCP Server** | A Model Context Protocol server defined in `.claude-plugin/mcp-servers.json` |
-| **LSP Server** | A Language Server Protocol server defined in `.lsp.json` |
+| **MCP Server** | A Model Context Protocol server defined in `.mcp.json` at plugin source or inline in `plugin.json` |
+| **LSP Server** | A Language Server Protocol server defined in `.lsp.json` at plugin source or inline in `plugin.json` |
 | **Bundle** | A user-defined named set of resources that can span multiple repositories |
 
 ## Commands
@@ -253,11 +253,13 @@ my-plugin-repo/
 ├── .git/
 ├── .claude-plugin/
 │   ├── marketplace.json     # Plugin metadata and skill discovery
-│   ├── mcp-servers.json     # MCP server definitions (optional)
+│   ├── plugin.json          # Plugin config with inline mcpServers/lspServers (optional)
 │   └── ...
 ├── skills/                   # Source directory defined in marketplace.json
 │   ├── pdf/
-│   │   └── SKILL.md
+│   │   ├── SKILL.md
+│   │   ├── .mcp.json        # Per-plugin MCP servers (optional)
+│   │   └── .lsp.json        # Per-plugin LSP servers (optional)
 │   ├── docx/
 │   │   └── SKILL.md
 │   └── commands/             # Commands directory (auto-discovered)
@@ -266,9 +268,8 @@ my-plugin-repo/
 ├── agents/                   # Agents directory (auto-discovered)
 │   ├── researcher.md
 │   └── coder.md
-├── hooks/                    # Hooks directory
-│   └── hooks.json            # Hook configurations
-└── .lsp.json                 # LSP server definitions (optional)
+└── hooks/                    # Hooks directory
+    └── hooks.json            # Hook configurations
 ```
 
 ### marketplace.json
@@ -288,7 +289,7 @@ my-plugin-repo/
 }
 ```
 
-### mcp-servers.json
+### plugin.json (inline MCP/LSP servers)
 
 ```json
 {
@@ -297,11 +298,30 @@ my-plugin-repo/
       "type": "stdio",
       "command": "npx",
       "args": ["-y", "@modelcontextprotocol/server-github"]
-    },
-    "api-server": {
-      "type": "http",
-      "url": "https://api.example.com/mcp"
     }
+  },
+  "lspServers": {
+    "go": {
+      "command": "gopls",
+      "args": ["serve"],
+      "extensionToLanguage": {".go": "go"}
+    }
+  }
+}
+```
+
+### .mcp.json (per-plugin MCP servers)
+
+```json
+{
+  "github-tools": {
+    "type": "stdio",
+    "command": "npx",
+    "args": ["-y", "@modelcontextprotocol/server-github"]
+  },
+  "api-server": {
+    "type": "http",
+    "url": "https://api.example.com/mcp"
   }
 }
 ```
@@ -330,7 +350,7 @@ my-plugin-repo/
 }
 ```
 
-### .lsp.json
+### .lsp.json (per-plugin LSP servers)
 
 ```json
 {
