@@ -21,7 +21,7 @@ This is a Go CLI tool (`github.com/geowa4/skill-keeper`) that manages Claude Cod
 
 - **`cmd/skill-keeper/`** — Entry point; calls `cmd.Execute()`
 - **`internal/cmd/`** — Cobra command definitions. Each command follows the pattern: validate args/flags, call domain packages, format output based on `output.IsInteractive()`
-- **`internal/config/`** — Viper initialization and XDG path resolution (`ConfigDir()`, `DataDir()`, `PluginsDir()`, `LinkDir()`)
+- **`internal/config/`** — Viper initialization and XDG path resolution (`ConfigDir()`, `DataDir()`, `PluginsDir()`, `TargetDir()`)
 - **`internal/plugin/`** — Repository cloning/updating, marketplace.json parsing, skill discovery. `DiscoverSkills()` walks the plugins dir, finds repos with `.claude-plugin/marketplace.json`, and `ResolveSkills()` extracts skill metadata
 - **`internal/bundle/`** — YAML-based bundle persistence (`Load`, `List`, `Save`, `ResolveSkillPaths`)
 - **`internal/symlink/`** — Atomic symlink creation (temp link + rename)
