@@ -28,10 +28,10 @@ func runConfig(cmd *cobra.Command, args []string) error {
 
 	if jsonFlag {
 		data := map[string]string{
-			"config-file":    config.ConfigFilePath(),
-			"bundles-dir":    config.BundlesDir(),
-			"plugins-dir":    viper.GetString("plugins-dir"),
-			"link-dir":       viper.GetString("link-dir"),
+			"config-file": config.ConfigFilePath(),
+			"bundles-dir": config.BundlesDir(),
+			"plugins-dir": viper.GetString("plugins-dir"),
+			"target-dir":  viper.GetString("target-dir"),
 		}
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
@@ -41,11 +41,11 @@ func runConfig(cmd *cobra.Command, args []string) error {
 	fmt.Printf("Configuration file: %s\n", config.ConfigFilePath())
 	fmt.Printf("Bundles directory: %s\n", config.BundlesDir())
 	fmt.Printf("Plugins directory: %s\n", viper.GetString("plugins-dir"))
-	fmt.Printf("Default link directory: %s\n", viper.GetString("link-dir"))
+	fmt.Printf("Target directory: %s\n", viper.GetString("target-dir"))
 	fmt.Println()
 	fmt.Println("Current settings:")
 	fmt.Printf("  plugins-dir: %s\n", viper.GetString("plugins-dir"))
-	fmt.Printf("  link-dir: %s\n", viper.GetString("link-dir"))
+	fmt.Printf("  target-dir: %s\n", viper.GetString("target-dir"))
 
 	return nil
 }
