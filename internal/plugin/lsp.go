@@ -7,8 +7,6 @@ import (
 	"path/filepath"
 )
 
-const lspServersPath = ".lsp.json"
-
 // lspServerJSON represents the JSON structure of an LSP server in .lsp.json.
 type lspServerJSON struct {
 	Command               string            `json:"command"`
@@ -32,10 +30,9 @@ type lspPluginFile struct {
 }
 
 // ParseLSPServers reads and parses LSP servers from a repository path.
-// It checks multiple locations in order of precedence (lowest to highest):
-// 1. Per-plugin .lsp.json files (per Claude plugins spec)
-// 2. Repo-root .claude-plugin/plugin.json (legacy/backward compat)
-// 3. Repo-root .lsp.json (legacy/backward compat)
+// It checks locations per the official Claude Code plugin spec (lowest to highest precedence):
+// 1. Per-plugin .lsp.json files (at plugin source directory)
+// 2. Inline lspServers in .claude-plugin/plugin.json (higher precedence)
 // Returns an empty slice if no servers are defined.
 func ParseLSPServers(repoPath string) ([]LSPServer, error) {
 	repoName := filepath.Base(repoPath)
@@ -78,7 +75,7 @@ func ParseLSPServers(repoPath string) ([]LSPServer, error) {
 		}
 	}
 
-	// 2. Check repo-root plugin.json (medium precedence, legacy/backward compat)
+	// 2. Check repo-root plugin.json (higher precedence, per Claude plugins spec)
 	pluginPath := filepath.Join(repoPath, ".claude-plugin", "plugin.json")
 	if data, err := os.ReadFile(pluginPath); err == nil {
 		var pf lspPluginFile
@@ -109,40 +106,6 @@ func ParseLSPServers(repoPath string) ([]LSPServer, error) {
 		}
 	}
 
-	// 3. Check dedicated repo-root .lsp.json (highest precedence, legacy/backward compat)
-	lspPath := filepath.Join(repoPath, lspServersPath)
-	if data, err := os.ReadFile(lspPath); err == nil {
-		var file map[string]lspServerJSON
-		if err := json.Unmarshal(data, &file); err != nil {
-			return nil, fmt.Errorf("parsing .lsp.json: %w", err)
-		}
-		for name, serverJSON := range file {
-			server := LSPServer{
-				Name:                  name,
-				Command:               serverJSON.Command,
-				Args:                  serverJSON.Args,
-				ExtensionToLanguage:   serverJSON.ExtensionToLanguage,
-				Transport:             serverJSON.Transport,
-				Env:                   serverJSON.Env,
-				InitializationOptions: serverJSON.InitializationOptions,
-				Settings:              serverJSON.Settings,
-				WorkspaceFolder:       serverJSON.WorkspaceFolder,
-				StartupTimeout:        serverJSON.StartupTimeout,
-				ShutdownTimeout:       serverJSON.ShutdownTimeout,
-				RestartOnCrash:        serverJSON.RestartOnCrash,
-				MaxRestarts:           serverJSON.MaxRestarts,
-				RepoName:              repoName,
-				Source:                fmt.Sprintf("plugin:%s", repoName),
-			}
-			if server.Transport == "" {
-				server.Transport = "stdio"
-			}
-			serverMap[name] = server
-		}
-	} else if !os.IsNotExist(err) {
-		return nil, fmt.Errorf("reading .lsp.json: %w", err)
-	}
-
 	// Return nil if no servers found (preserves original behavior)
 	if len(serverMap) == 0 {
 		return nil, nil
@@ -156,11 +119,30 @@ func ParseLSPServers(repoPath string) ([]LSPServer, error) {
 	return servers, nil
 }
 
-// HasLSPServers checks whether a repository path contains a .lsp.json file.
+// HasLSPServers checks whether a repository path contains any LSP server configuration.
+// It checks per-plugin .lsp.json files and inline lspServers in plugin.json.
 func HasLSPServers(repoPath string) bool {
-	path := filepath.Join(repoPath, lspServersPath)
-	_, err := os.Stat(path)
-	return err == nil
+	// Check inline lspServers in plugin.json
+	pluginPath := filepath.Join(repoPath, ".claude-plugin", "plugin.json")
+	if data, err := os.ReadFile(pluginPath); err == nil {
+		var pf lspPluginFile
+		if json.Unmarshal(data, &pf) == nil && len(pf.LSPServers) > 0 {
+			return true
+		}
+	}
+
+	// Check per-plugin .lsp.json files
+	marketplace, err := ParseMarketplace(repoPath)
+	if err == nil {
+		for _, p := range marketplace.Plugins {
+			lspPath := filepath.Join(repoPath, p.Source, ".lsp.json")
+			if _, err := os.Stat(lspPath); err == nil {
+				return true
+			}
+		}
+	}
+
+	return false
 }
 
 // DiscoverLSPServers walks the plugins directory and returns all LSP servers

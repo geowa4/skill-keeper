@@ -9,15 +9,20 @@ import (
 	"github.com/geowa4/skill-keeper/internal/plugin"
 )
 
-// setupPluginRepoWithLSP creates a test repository with an .lsp.json file.
+// setupPluginRepoWithLSP creates a test repository with LSP servers in plugin.json (spec-compliant).
 func setupPluginRepoWithLSP(t *testing.T, pluginsDir, repoName, lspServers string) string {
 	t.Helper()
 	repoPath := filepath.Join(pluginsDir, repoName)
 	if err := os.MkdirAll(filepath.Join(repoPath, ".git"), 0755); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.MkdirAll(filepath.Join(repoPath, ".claude-plugin"), 0755); err != nil {
+		t.Fatal(err)
+	}
 	if lspServers != "" {
-		if err := os.WriteFile(filepath.Join(repoPath, ".lsp.json"), []byte(lspServers), 0644); err != nil {
+		// Wrap lspServers content in plugin.json format
+		pluginJSON := `{"lspServers": ` + lspServers + `}`
+		if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "plugin.json"), []byte(pluginJSON), 0644); err != nil {
 			t.Fatal(err)
 		}
 	}

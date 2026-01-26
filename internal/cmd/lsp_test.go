@@ -60,19 +60,22 @@ func setupLSPTestPlugins(t *testing.T) string {
 		t.Fatal(err)
 	}
 
-	lspServers := `{
-		"go": {
-			"command": "gopls",
-			"args": ["serve"],
-			"extensionToLanguage": {".go": "go"}
-		},
-		"python": {
-			"command": "pyright-langserver",
-			"args": ["--stdio"],
-			"extensionToLanguage": {".py": "python"}
+	// Define LSP servers in plugin.json (spec-compliant)
+	pluginJSON := `{
+		"lspServers": {
+			"go": {
+				"command": "gopls",
+				"args": ["serve"],
+				"extensionToLanguage": {".go": "go"}
+			},
+			"python": {
+				"command": "pyright-langserver",
+				"args": ["--stdio"],
+				"extensionToLanguage": {".py": "python"}
+			}
 		}
 	}`
-	if err := os.WriteFile(filepath.Join(repoPath, ".lsp.json"), []byte(lspServers), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "plugin.json"), []byte(pluginJSON), 0644); err != nil {
 		t.Fatal(err)
 	}
 

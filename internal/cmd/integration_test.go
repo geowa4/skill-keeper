@@ -2337,7 +2337,7 @@ func createTestRepoWithLSP(t *testing.T, pluginsDir, repoName string, plugins []
 	t.Helper()
 	repoPath := createTestRepo(t, pluginsDir, repoName, plugins)
 
-	// Only add .lsp.json if there are servers
+	// Only add LSP servers to plugin.json if there are servers
 	if len(lspServers) == 0 {
 		return repoPath
 	}
@@ -2358,9 +2358,10 @@ func createTestRepoWithLSP(t *testing.T, pluginsDir, repoName string, plugins []
 		serverEntries = append(serverEntries, fmt.Sprintf(`%q: {%s}`, s.name, strings.Join(fields, ", ")))
 	}
 
-	lspJSON := fmt.Sprintf(`{%s}`, strings.Join(serverEntries, ", "))
-	lspPath := filepath.Join(repoPath, ".lsp.json")
-	if err := os.WriteFile(lspPath, []byte(lspJSON), 0o644); err != nil {
+	lspServersJSON := fmt.Sprintf(`{%s}`, strings.Join(serverEntries, ", "))
+	pluginJSON := fmt.Sprintf(`{"lspServers": %s}`, lspServersJSON)
+	pluginPath := filepath.Join(repoPath, ".claude-plugin", "plugin.json")
+	if err := os.WriteFile(pluginPath, []byte(pluginJSON), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -2559,15 +2560,12 @@ func TestIntegration_AllSixResourceTypes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Add MCP servers to plugin.json
-	mcpJSON := `{"mcpServers": {"github-tools": {"type": "stdio", "command": "npx", "args": ["-y", "@github/mcp"]}}}`
-	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "plugin.json"), []byte(mcpJSON), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	// Add LSP servers
-	lspJSON := `{"go": {"command": "gopls", "args": ["serve"]}}`
-	if err := os.WriteFile(filepath.Join(repoPath, ".lsp.json"), []byte(lspJSON), 0o644); err != nil {
+	// Add MCP and LSP servers to plugin.json (spec-compliant)
+	pluginJSON := `{
+		"mcpServers": {"github-tools": {"type": "stdio", "command": "npx", "args": ["-y", "@github/mcp"]}},
+		"lspServers": {"go": {"command": "gopls", "args": ["serve"]}}
+	}`
+	if err := os.WriteFile(filepath.Join(repoPath, ".claude-plugin", "plugin.json"), []byte(pluginJSON), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
