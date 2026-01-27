@@ -9,6 +9,8 @@ go build -o /tmp/skill-keeper ./cmd/skill-keeper  # Build binary
 go test ./...                                     # Run all tests
 go test ./internal/cmd/ -run TestName             # Run a single test
 go tool golangci-lint run ./...                   # Lint (golangci-lint is a go tool dependency)
+go tool goreleaser release --clean                # Create GitHub release (requires GITHUB_TOKEN)
+go tool goreleaser release --snapshot --clean     # Test release locally without publishing
 ```
 
 A pre-stop hook (`.claude/hooks/verify-build.sh`) runs all three checks before allowing work to finish.

@@ -3,3 +3,4 @@ skill-keeper
 .claude/commands
 .claude/skills
 .mcp.json
+dist/
